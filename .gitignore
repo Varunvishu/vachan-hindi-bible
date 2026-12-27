@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Production build (built automatically by Netlify)
+dist/
+
+# Local env & secrets
+.env
+.env.*
+*.keystore
+*.jks
+signing-key-info.txt
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db

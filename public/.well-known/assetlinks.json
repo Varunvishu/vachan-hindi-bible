@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.netlify.hindibible.twa",
+      "sha256_cert_fingerprints": [
+        "8A:0D:89:5A:5D:26:0A:B8:04:DD:B2:ED:05:00:81:9A:7E:13:D8:A0:93:11:22:0E:A7:F9:59:88:8E:AA:0C:3F"
+      ]
+    }
+  }
+]
