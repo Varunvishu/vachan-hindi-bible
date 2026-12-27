@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
   BookOpen,
+  CheckCircle2,
   ChevronRight,
   Copy,
+  Download,
   Flame,
   Image as ImageIcon,
   Moon,
   Sparkles,
   Sun,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { getBookById } from '../data/books';
@@ -18,6 +21,7 @@ import { fetchChapter, getVerseText } from '../services/bibleApi';
 import {
   HighlightEntry,
   LastReadPosition,
+  OfflinePackMeta,
   PlanProgress,
   ReadingStats,
   ThemeMode,
@@ -31,6 +35,13 @@ interface Props {
   planProgress: Record<string, PlanProgress>;
   highlights: Record<string, HighlightEntry>;
   theme: ThemeMode;
+  isOnline: boolean;
+  offlineMeta: OfflinePackMeta | null;
+  irvOfflineReady: boolean;
+  offlineSyncing: boolean;
+  offlineProgress: number;
+  offlineStatus: string;
+  onDownloadOffline: () => void;
   onToggleTheme: () => void;
   onOpenChapter: (bookId: string, chapter: number, verse?: number) => void;
   onOpenPlan: (planId: string) => void;
@@ -54,6 +65,13 @@ export function HomeView({
   planProgress,
   highlights,
   theme,
+  isOnline,
+  offlineMeta,
+  irvOfflineReady,
+  offlineSyncing,
+  offlineProgress,
+  offlineStatus,
+  onDownloadOffline,
   onToggleTheme,
   onOpenChapter,
   onOpenPlan,
@@ -138,6 +156,97 @@ export function HomeView({
           </button>
         </div>
       </header>
+
+      {/* Offline Mode / Auto-Sync Banner */}
+      {offlineSyncing && (
+        <div
+          className="card"
+          style={{
+            padding: '12px 16px',
+            marginBottom: 16,
+            background: 'var(--accent-soft)',
+            borderColor: 'rgba(181, 69, 52, 0.25)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, fontWeight: 600 }}>
+            <span>{offlineStatus || 'ऑफ़लाइन हिन्दी बाइबल तैयार हो रही है...'}</span>
+            <span style={{ color: 'var(--accent)' }}>{offlineProgress}%</span>
+          </div>
+          <div className="progress-track" style={{ marginTop: 8, background: 'rgba(255,255,255,0.45)' }}>
+            <div className="progress-fill" style={{ width: `${offlineProgress}%` }} />
+          </div>
+        </div>
+      )}
+
+      {!offlineSyncing && !isOnline && (
+        <div
+          className="card"
+          style={{
+            padding: '10px 14px',
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: 12.5,
+            fontWeight: 600,
+            color: irvOfflineReady || offlineMeta ? 'var(--success)' : 'var(--accent)',
+            borderColor: irvOfflineReady || offlineMeta ? 'rgba(47,125,85,0.35)' : 'rgba(181,69,52,0.35)',
+          }}
+        >
+          <WifiOff size={16} />
+          <span>
+            {offlineMeta || irvOfflineReady
+              ? 'ऑफ़लाइन मोड सक्रिय • 66 पुस्तकें आपके फ़ोन में उपलब्ध हैं'
+              : 'आप ऑफ़लाइन हैं — इंटरनेट आने पर बाइबल अपने आप सहेज दी जाएगी'}
+          </span>
+        </div>
+      )}
+
+      {!offlineSyncing && isOnline && !offlineMeta && translationId !== 'HINIRV' && (
+        <div
+          className="card"
+          style={{
+            padding: '11px 14px',
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            fontSize: 12.5,
+          }}
+        >
+          <span style={{ color: 'var(--text-secondary)' }}>
+            <strong>{activeTranslation.shortName}</strong> को ऑफ़लाइन पढ़ने के लिए 1 बार डाउनलोड करें
+          </span>
+          <button
+            className="btn-primary"
+            style={{ padding: '6px 12px', fontSize: 12, whiteSpace: 'nowrap' }}
+            onClick={onDownloadOffline}
+          >
+            <Download size={14} /> डाउनलोड
+          </button>
+        </div>
+      )}
+
+      {!offlineSyncing && isOnline && offlineMeta && (
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            fontSize: 11.5,
+            fontWeight: 600,
+            color: 'var(--success)',
+            background: 'rgba(47, 125, 85, 0.1)',
+            padding: '4px 10px',
+            borderRadius: 99,
+            marginBottom: 12,
+          }}
+        >
+          <CheckCircle2 size={13} />
+          <span>{activeTranslation.shortName} ऑफ़लाइन तैयार • 66 पुस्तकें</span>
+        </div>
+      )}
 
       {/* Verse of the Day Hero */}
       <section className="votd-card">

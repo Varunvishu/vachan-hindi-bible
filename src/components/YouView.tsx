@@ -378,10 +378,12 @@ export function YouView({
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
                           {meta
-                            ? `${meta.verseCount.toLocaleString()} वचन • ${(meta.sizeBytes / 1048576).toFixed(1)} MB डाउनलोड ✓`
+                            ? `${meta.verseCount.toLocaleString()} वचन • ${(meta.sizeBytes / 1048576).toFixed(1)} MB ${meta.version === 2 ? '(शीर्षक, लाल अक्षर, टिप्पणियाँ सहित)' : ''} ✓`
                             : isDl
                               ? downloadStatus
-                              : 'सभी 66 पुस्तकें, 1,189 अध्याय'}
+                              : t.id === 'HINIRV'
+                                ? 'इनबिल्ट 66 पुस्तकें • शीर्षक, लाल अक्षर व टिप्पणियों सहित'
+                                : 'सभी 66 पुस्तकें, 1,189 अध्याय'}
                         </div>
                       </div>
                       {meta ? (

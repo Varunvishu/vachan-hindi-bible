@@ -203,4 +203,6 @@ export interface OfflinePackMeta {
   sizeBytes: number;
   verseCount: number;
   chapterCount: number;
+  version?: number;
+  bundled?: boolean;
 }

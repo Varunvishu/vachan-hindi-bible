@@ -51,6 +51,7 @@ import {
   clearChapterCache,
   deleteOfflinePack,
   downloadOfflinePack,
+  ensureBundledOfflinePack,
   fetchChapter,
   getAllOfflinePackMetas,
   getCachedChapterCount,
@@ -115,6 +116,10 @@ export function App() {
   const [downloadingId, setDownloadingId] = useState<TranslationId | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
   const [downloadStatus, setDownloadStatus] = useState<string>('');
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const autoSeedStartedRef = useRef(false);
 
   // Modals & overlays
   const [showBookPicker, setShowBookPicker] = useState(false);
@@ -176,6 +181,60 @@ export function App() {
   useEffect(() => {
     void refreshOfflineStatus();
   }, [refreshOfflineStatus]);
+
+  // Track online/offline connectivity status reactively
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Automatically install (or upgrade v1 -> v2) the pre-bundled Hindi IRV offline pack in the background
+  useEffect(() => {
+    if (autoSeedStartedRef.current) return;
+    autoSeedStartedRef.current = true;
+    let cancelled = false;
+
+    const timer = window.setTimeout(async () => {
+      const existing = await getAllOfflinePackMetas();
+      const irv = existing.find((m) => m.translationId === 'HINIRV');
+      if (irv && irv.version === 2 && irv.chapterCount >= 1189) return;
+
+      if (!cancelled) {
+        setDownloadingId('HINIRV');
+        setDownloadProgress(5);
+        setDownloadStatus('संपूर्ण हिन्दी बाइबल (IRV) ऑफ़लाइन सहेजी जा रही है...');
+      }
+
+      const meta = await ensureBundledOfflinePack((pct, status) => {
+        if (!cancelled) {
+          setDownloadProgress(pct);
+          setDownloadStatus(status);
+        }
+      });
+
+      if (!cancelled) {
+        if (meta) {
+          setOfflineMetas((prev) => ({ ...prev, HINIRV: meta }));
+          showToast('पूरी हिन्दी बाइबल (IRV) अब ऑफ़लाइन तैयार है! ✓');
+        }
+        setDownloadingId(null);
+        setDownloadProgress(0);
+        setDownloadStatus('');
+      }
+    }, 600);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      autoSeedStartedRef.current = false;
+    };
+  }, [showToast]);
 
   // Fetch active chapter (and optional compare chapter)
   useEffect(() => {
@@ -522,6 +581,13 @@ export function App() {
             planProgress={planProgress}
             highlights={highlights}
             theme={settings.theme}
+            isOnline={isOnline}
+            offlineMeta={offlineMetas[settings.translationId] || null}
+            irvOfflineReady={!!offlineMetas.HINIRV && offlineMetas.HINIRV.version === 2}
+            offlineSyncing={downloadingId === 'HINIRV'}
+            offlineProgress={downloadProgress}
+            offlineStatus={downloadStatus}
+            onDownloadOffline={() => void handleDownloadPack(settings.translationId)}
             onToggleTheme={toggleQuickTheme}
             onOpenChapter={openChapter}
             onOpenPlan={(pid) => {
