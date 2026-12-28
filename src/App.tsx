@@ -80,8 +80,76 @@ const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof Home }[] = [
   { id: 'you', label: 'आप', icon: User },
 ];
 
+type ModalKind =
+  | 'book'
+  | 'version'
+  | 'compareVersion'
+  | 'appearance'
+  | 'verseCard'
+  | 'note'
+  | 'compareVerse';
+
+interface NavState {
+  __vachan: 1;
+  tab: ActiveTab;
+  bookId: string;
+  chapter: number;
+  verse?: number;
+  planId: string | null;
+  modal?: ModalKind | null;
+  overlayId?: string | null;
+}
+
+function buildHash(s: Pick<NavState, 'tab' | 'bookId' | 'chapter' | 'verse' | 'planId'>): string {
+  if (s.tab === 'read') {
+    return s.verse ? `#read/${s.bookId}/${s.chapter}/${s.verse}` : `#read/${s.bookId}/${s.chapter}`;
+  }
+  if (s.tab === 'plans') {
+    return s.planId ? `#plans/${s.planId}` : '#plans';
+  }
+  return `#${s.tab}`;
+}
+
+function parseInitialHash(fallbackBookId: string, fallbackChapter: number): NavState {
+  const raw = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#/, '').trim();
+  const base: NavState = {
+    __vachan: 1,
+    tab: 'home',
+    bookId: fallbackBookId,
+    chapter: fallbackChapter,
+    verse: undefined,
+    planId: null,
+    modal: null,
+    overlayId: null,
+  };
+  if (!raw || raw === 'home') return base;
+  const parts = raw.split('/').filter(Boolean);
+  if (parts[0] === 'read') {
+    const bId = parts[1] && getBookById(parts[1]) ? parts[1] : fallbackBookId;
+    const book = getBookById(bId);
+    const chRaw = Number(parts[2] || fallbackChapter);
+    const ch = Number.isFinite(chRaw) && chRaw >= 1 && (!book || chRaw <= book.chapters) ? chRaw : 1;
+    const vRaw = parts[3] ? Number(parts[3]) : undefined;
+    const verse = vRaw && Number.isFinite(vRaw) && vRaw >= 1 ? vRaw : undefined;
+    return { ...base, tab: 'read', bookId: bId, chapter: ch, verse };
+  }
+  if (parts[0] === 'plans') {
+    return { ...base, tab: 'plans', planId: parts[1] || null };
+  }
+  if (parts[0] === 'search') return { ...base, tab: 'search' };
+  if (parts[0] === 'you') return { ...base, tab: 'you' };
+  return base;
+}
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const initialLastRead = loadLastRead();
+  const initialNavRef = useRef<NavState | null>(null);
+  if (!initialNavRef.current) {
+    initialNavRef.current = parseInitialHash(initialLastRead.bookId, initialLastRead.chapter);
+  }
+  const initialNav = initialNavRef.current;
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialNav.tab);
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [highlights, setHighlights] = useState<Record<string, HighlightEntry>>(() => loadHighlights());
   const [bookmarks, setBookmarks] = useState<Record<string, BookmarkEntry>>(() => loadBookmarks());
@@ -94,13 +162,13 @@ export function App() {
     saveStats(updated);
     return updated;
   });
-  const [lastRead, setLastRead] = useState<LastReadPosition>(() => loadLastRead());
+  const [lastRead, setLastRead] = useState<LastReadPosition>(initialLastRead);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches());
 
   // Reader active state
-  const [bookId, setBookId] = useState<string>(lastRead.bookId);
-  const [chapterNum, setChapterNum] = useState<number>(lastRead.chapter);
-  const [targetVerse, setTargetVerse] = useState<number | undefined>(undefined);
+  const [bookId, setBookId] = useState<string>(initialNav.bookId);
+  const [chapterNum, setChapterNum] = useState<number>(initialNav.chapter);
+  const [targetVerse, setTargetVerse] = useState<number | undefined>(initialNav.verse);
   const [chapterData, setChapterData] = useState<ChapterData | null>(null);
   const [compareData, setCompareData] = useState<ChapterData | null>(null);
   const [chapterLoading, setChapterLoading] = useState<boolean>(false);
@@ -108,7 +176,7 @@ export function App() {
   const [reloadNonce, setReloadNonce] = useState(0);
 
   // Plans active selection
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(initialNav.planId);
 
   // Offline packs state
   const [offlineMetas, setOfflineMetas] = useState<Record<string, OfflinePackMeta>>({});
@@ -141,6 +209,24 @@ export function App() {
     reference: string;
   } | null>(null);
 
+  // Cached modal payloads so Browser Forward restores opened sheets safely
+  const lastVerseCardRef = useRef<{ text: string; reference: string } | null>(null);
+  const lastNoteRef = useRef<{
+    bookId: string;
+    chapter: number;
+    verse: number;
+    verseText: string;
+    existing?: NoteEntry;
+  } | null>(null);
+  const lastCompareVerseRef = useRef<{
+    bookId: string;
+    chapter: number;
+    verse: number;
+    reference: string;
+  } | null>(null);
+  const overlayClosersRef = useRef<Map<string, () => void>>(new Map());
+  const activeOverlayRef = useRef<string | null>(null);
+
   // Toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -149,6 +235,153 @@ export function App() {
     setToastMsg(msg);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToastMsg(null), 2400);
+  }, []);
+
+  // Build snapshot of current route state
+  const getCurrentNav = useCallback(
+    (): NavState => ({
+      __vachan: 1,
+      tab: activeTab,
+      bookId,
+      chapter: chapterNum,
+      verse: targetVerse,
+      planId: selectedPlanId,
+      modal: null,
+      overlayId: null,
+    }),
+    [activeTab, bookId, chapterNum, targetVerse, selectedPlanId]
+  );
+
+  const currentNavRef = useRef<NavState>(initialNav);
+  useEffect(() => {
+    currentNavRef.current = getCurrentNav();
+  }, [getCurrentNav]);
+
+  const closeAllModalsState = useCallback(() => {
+    setShowBookPicker(false);
+    setVersionPickerMode(null);
+    setShowAppearance(false);
+    setVerseCardState(null);
+    setNoteEditorState(null);
+    setCompareVerseState(null);
+    if (activeOverlayRef.current) {
+      const fn = overlayClosersRef.current.get(activeOverlayRef.current);
+      if (fn) fn();
+      activeOverlayRef.current = null;
+    }
+  }, []);
+
+  const pushRoute = useCallback(
+    (patch: Partial<NavState>, replace = false) => {
+      const next: NavState = {
+        ...currentNavRef.current,
+        ...patch,
+        __vachan: 1,
+        modal: null,
+        overlayId: null,
+      };
+      const curHash = window.location.hash || '#home';
+      const nextHash = buildHash(next);
+      const curState = window.history.state as NavState | null;
+
+      currentNavRef.current = next;
+      if (replace) {
+        window.history.replaceState(next, '', nextHash);
+      } else if (
+        curHash !== nextHash ||
+        curState?.modal ||
+        curState?.overlayId ||
+        curState?.tab !== next.tab ||
+        curState?.planId !== next.planId
+      ) {
+        window.history.pushState(next, '', nextHash);
+      }
+    },
+    []
+  );
+
+  const openModal = useCallback((modal: ModalKind) => {
+    const next: NavState = {
+      ...currentNavRef.current,
+      __vachan: 1,
+      modal,
+      overlayId: null,
+    };
+    window.history.pushState(next, '', buildHash(next));
+  }, []);
+
+  const closeModal = useCallback((modal: ModalKind, directClose: () => void) => {
+    const st = window.history.state as NavState | null;
+    if (st?.__vachan === 1 && st.modal === modal) {
+      window.history.back();
+    } else {
+      directClose();
+    }
+  }, []);
+
+  const handleOverlayOpen = useCallback((id: string, closeFn: () => void) => {
+    overlayClosersRef.current.set(id, closeFn);
+    activeOverlayRef.current = id;
+    const next: NavState = {
+      ...currentNavRef.current,
+      __vachan: 1,
+      modal: null,
+      overlayId: id,
+    };
+    window.history.pushState(next, '', buildHash(next));
+  }, []);
+
+  const handleOverlayClose = useCallback((id: string) => {
+    const st = window.history.state as NavState | null;
+    activeOverlayRef.current = null;
+    if (st?.__vachan === 1 && st.overlayId === id) {
+      window.history.back();
+    }
+  }, []);
+
+  // Initialize history base entry & listen to Android Back / Browser Back & Forward
+  useEffect(() => {
+    const st = window.history.state as NavState | null;
+    if (!st || st.__vachan !== 1) {
+      const start = currentNavRef.current;
+      window.history.replaceState(start, '', buildHash(start));
+    }
+
+    const onPopState = (e: PopStateEvent) => {
+      const state = e.state as NavState | null;
+      const target =
+        state && state.__vachan === 1
+          ? state
+          : parseInitialHash(currentNavRef.current.bookId, currentNavRef.current.chapter);
+
+      // Update core route
+      setActiveTab(target.tab);
+      setBookId(target.bookId);
+      setChapterNum(target.chapter);
+      setTargetVerse(target.verse);
+      setSelectedPlanId(target.planId);
+      currentNavRef.current = { ...target, modal: null, overlayId: null };
+
+      // Close any local overlays (topic / footnote) unless returning into one
+      if (activeOverlayRef.current && activeOverlayRef.current !== target.overlayId) {
+        const fn = overlayClosersRef.current.get(activeOverlayRef.current);
+        if (fn) fn();
+        activeOverlayRef.current = null;
+      }
+
+      // Sync modals with popped state (so Back closes modals AND Forward reopens them!)
+      setShowBookPicker(target.modal === 'book');
+      setVersionPickerMode(
+        target.modal === 'version' ? 'primary' : target.modal === 'compareVersion' ? 'compare' : null
+      );
+      setShowAppearance(target.modal === 'appearance');
+      setVerseCardState(target.modal === 'verseCard' ? lastVerseCardRef.current : null);
+      setNoteEditorState(target.modal === 'note' ? lastNoteRef.current : null);
+      setCompareVerseState(target.modal === 'compareVerse' ? lastCompareVerseRef.current : null);
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // Apply theme to root element
@@ -289,12 +522,42 @@ export function App() {
     };
   }, [settings.translationId, settings.compareTranslationId, bookId, chapterNum, reloadNonce]);
 
-  const openChapter = useCallback((nextBookId: string, nextChapter: number, verse?: number) => {
-    setBookId(nextBookId);
-    setChapterNum(nextChapter);
-    setTargetVerse(verse);
-    setActiveTab('read');
-  }, []);
+  const navigateTab = useCallback(
+    (tab: ActiveTab, opts?: { planId?: string | null }) => {
+      closeAllModalsState();
+      const nextPlanId = opts && 'planId' in opts ? opts.planId ?? null : tab === 'plans' ? selectedPlanId : null;
+      setActiveTab(tab);
+      if (tab === 'plans' || (opts && 'planId' in opts)) {
+        setSelectedPlanId(nextPlanId);
+      }
+      pushRoute({ tab, planId: tab === 'plans' ? nextPlanId : selectedPlanId });
+    },
+    [closeAllModalsState, pushRoute, selectedPlanId]
+  );
+
+  const selectPlan = useCallback(
+    (planId: string | null) => {
+      setSelectedPlanId(planId);
+      setActiveTab('plans');
+      pushRoute({ tab: 'plans', planId });
+    },
+    [pushRoute]
+  );
+
+  const openChapter = useCallback(
+    (nextBookId: string, nextChapter: number, verse?: number, replaceHistory = false) => {
+      closeAllModalsState();
+      setBookId(nextBookId);
+      setChapterNum(nextChapter);
+      setTargetVerse(verse);
+      setActiveTab('read');
+      pushRoute(
+        { tab: 'read', bookId: nextBookId, chapter: nextChapter, verse },
+        replaceHistory
+      );
+    },
+    [closeAllModalsState, pushRoute]
+  );
 
   // Keyboard shortcuts on desktop
   useEffect(() => {
@@ -303,14 +566,14 @@ export function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === '/') {
         e.preventDefault();
-        setActiveTab('search');
+        navigateTab('search');
       } else if (e.key === 'Escape') {
-        setShowBookPicker(false);
-        setVersionPickerMode(null);
-        setShowAppearance(false);
-        setVerseCardState(null);
-        setNoteEditorState(null);
-        setCompareVerseState(null);
+        const st = window.history.state as NavState | null;
+        if (st?.modal || st?.overlayId) {
+          window.history.back();
+        } else {
+          closeAllModalsState();
+        }
       } else if (activeTab === 'read' && e.key === 'ArrowRight') {
         const n = getNextChapter(bookId, chapterNum);
         if (n) openChapter(n.bookId, n.chapter);
@@ -321,7 +584,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeTab, bookId, chapterNum, openChapter]);
+  }, [activeTab, bookId, chapterNum, openChapter, navigateTab, closeAllModalsState]);
 
   // Actions
   const handleToggleChapterRead = () => {
@@ -548,7 +811,7 @@ export function App() {
               <button
                 key={item.id}
                 className={`rail-nav-item ${active ? 'active' : ''}`}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => navigateTab(item.id)}
               >
                 <Icon size={20} strokeWidth={active ? 2.4 : 1.9} />
                 <span>{item.label}</span>
@@ -590,16 +853,16 @@ export function App() {
             onDownloadOffline={() => void handleDownloadPack(settings.translationId)}
             onToggleTheme={toggleQuickTheme}
             onOpenChapter={openChapter}
-            onOpenPlan={(pid) => {
-              setSelectedPlanId(pid);
-              setActiveTab('plans');
+            onOpenPlan={(pid) => selectPlan(pid)}
+            onGoToPlans={() => navigateTab('plans', { planId: null })}
+            onGoToYou={() => navigateTab('you')}
+            onOpenVerseCard={(text, reference) => {
+              lastVerseCardRef.current = { text, reference };
+              setVerseCardState({ text, reference });
+              openModal('verseCard');
             }}
-            onGoToPlans={() => {
-              setSelectedPlanId(null);
-              setActiveTab('plans');
-            }}
-            onGoToYou={() => setActiveTab('you')}
-            onOpenVerseCard={(text, reference) => setVerseCardState({ text, reference })}
+            onOverlayOpen={handleOverlayOpen}
+            onOverlayClose={handleOverlayClose}
             onToast={showToast}
           />
         )}
@@ -620,9 +883,18 @@ export function App() {
             isChapterRead={isChapterRead}
             audioOpen={audioOpen}
             onRetry={() => setReloadNonce((n) => n + 1)}
-            onOpenBookPicker={() => setShowBookPicker(true)}
-            onOpenVersionPicker={(mode) => setVersionPickerMode(mode)}
-            onOpenAppearance={() => setShowAppearance(true)}
+            onOpenBookPicker={() => {
+              setShowBookPicker(true);
+              openModal('book');
+            }}
+            onOpenVersionPicker={(mode) => {
+              setVersionPickerMode(mode);
+              openModal(mode === 'compare' ? 'compareVersion' : 'version');
+            }}
+            onOpenAppearance={() => {
+              setShowAppearance(true);
+              openModal('appearance');
+            }}
             onToggleAudio={() => setAudioOpen((v) => !v)}
             onNavigate={(b, c) => openChapter(b, c)}
             onToggleChapterRead={handleToggleChapterRead}
@@ -630,12 +902,24 @@ export function App() {
             onToggleBookmark={handleToggleBookmark}
             onOpenNoteEditor={(verse, text) => {
               const existing = notes.find((n) => n.key === `${bookId}:${chapterNum}:${verse}`);
-              setNoteEditorState({ bookId, chapter: chapterNum, verse, verseText: text, existing });
+              const payload = { bookId, chapter: chapterNum, verse, verseText: text, existing };
+              lastNoteRef.current = payload;
+              setNoteEditorState(payload);
+              openModal('note');
             }}
-            onOpenVerseCard={(text, reference) => setVerseCardState({ text, reference })}
-            onOpenCompareVerse={(verse, reference) =>
-              setCompareVerseState({ bookId, chapter: chapterNum, verse, reference })
-            }
+            onOpenVerseCard={(text, reference) => {
+              lastVerseCardRef.current = { text, reference };
+              setVerseCardState({ text, reference });
+              openModal('verseCard');
+            }}
+            onOpenCompareVerse={(verse, reference) => {
+              const payload = { bookId, chapter: chapterNum, verse, reference };
+              lastCompareVerseRef.current = payload;
+              setCompareVerseState(payload);
+              openModal('compareVerse');
+            }}
+            onOverlayOpen={handleOverlayOpen}
+            onOverlayClose={handleOverlayClose}
             onToast={showToast}
           />
         )}
@@ -644,7 +928,7 @@ export function App() {
           <PlansView
             selectedPlanId={selectedPlanId}
             planProgress={planProgress}
-            onSelectPlan={setSelectedPlanId}
+            onSelectPlan={selectPlan}
             onToggleDay={handleTogglePlanDay}
             onOpenChapter={(b, c) => openChapter(b, c)}
           />
@@ -698,15 +982,18 @@ export function App() {
               showToast('बुकमार्क हटाया गया');
             }}
             onDeleteNote={handleDeleteNote}
-            onEditNote={(n) =>
-              setNoteEditorState({
+            onEditNote={(n) => {
+              const payload = {
                 bookId: n.bookId,
                 chapter: n.chapter,
                 verse: n.verse,
                 verseText: n.verseText,
                 existing: n,
-              })
-            }
+              };
+              lastNoteRef.current = payload;
+              setNoteEditorState(payload);
+              openModal('note');
+            }}
             onDownloadPack={handleDownloadPack}
             onDeletePack={handleDeletePack}
             onClearChapterCache={handleClearChapterCache}
@@ -741,7 +1028,7 @@ export function App() {
             <button
               key={item.id}
               className={`bottom-nav-item ${active ? 'active' : ''}`}
-              onClick={() => setActiveTab(item.id)}
+              onClick={() => navigateTab(item.id)}
             >
               <Icon size={21} strokeWidth={active ? 2.4 : 1.8} />
               <span>{item.label}</span>
@@ -755,8 +1042,8 @@ export function App() {
         <BookChapterPicker
           currentBookId={bookId}
           currentChapter={chapterNum}
-          onSelect={(b, c) => openChapter(b, c)}
-          onClose={() => setShowBookPicker(false)}
+          onSelect={(b, c) => openChapter(b, c, undefined, true)}
+          onClose={() => closeModal('book', () => setShowBookPicker(false))}
         />
       )}
 
@@ -774,7 +1061,11 @@ export function App() {
             updateSettings({ compareTranslationId: id });
             showToast(id ? `${TRANSLATION_MAP[id].shortName} के साथ तुलना चालू` : 'तुलना बंद की गई');
           }}
-          onClose={() => setVersionPickerMode(null)}
+          onClose={() =>
+            closeModal(versionPickerMode === 'compare' ? 'compareVersion' : 'version', () =>
+              setVersionPickerMode(null)
+            )
+          }
         />
       )}
 
@@ -782,7 +1073,7 @@ export function App() {
         <AppearanceSheet
           settings={settings}
           onChange={updateSettings}
-          onClose={() => setShowAppearance(false)}
+          onClose={() => closeModal('appearance', () => setShowAppearance(false))}
         />
       )}
 
@@ -791,7 +1082,7 @@ export function App() {
           text={verseCardState.text}
           reference={verseCardState.reference}
           translationLabel={`${activeTranslationMeta.name} (${activeTranslationMeta.shortName})`}
-          onClose={() => setVerseCardState(null)}
+          onClose={() => closeModal('verseCard', () => setVerseCardState(null))}
           onToast={showToast}
         />
       )}
@@ -807,7 +1098,7 @@ export function App() {
               ? () => handleDeleteNote(noteEditorState.existing!.id)
               : undefined
           }
-          onClose={() => setNoteEditorState(null)}
+          onClose={() => closeModal('note', () => setNoteEditorState(null))}
         />
       )}
 
@@ -817,7 +1108,7 @@ export function App() {
           chapter={compareVerseState.chapter}
           verse={compareVerseState.verse}
           reference={compareVerseState.reference}
-          onClose={() => setCompareVerseState(null)}
+          onClose={() => closeModal('compareVerse', () => setCompareVerseState(null))}
           onToast={showToast}
         />
       )}

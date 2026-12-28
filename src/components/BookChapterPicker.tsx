@@ -109,7 +109,6 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
                         onClick={() => {
                           if (book.chapters === 1) {
                             onSelect(book.id, 1);
-                            onClose();
                           } else {
                             setSelectedBook(book);
                           }
@@ -149,7 +148,6 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
                     }`}
                     onClick={() => {
                       onSelect(selectedBook.id, ch);
-                      onClose();
                     }}
                   >
                     {ch}

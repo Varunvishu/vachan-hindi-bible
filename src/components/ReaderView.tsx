@@ -58,6 +58,8 @@ interface Props {
   onOpenNoteEditor: (verse: number, text: string) => void;
   onOpenVerseCard: (text: string, reference: string) => void;
   onOpenCompareVerse: (verse: number, reference: string) => void;
+  onOverlayOpen: (id: string, closeFn: () => void) => void;
+  onOverlayClose: (id: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -95,6 +97,8 @@ export function ReaderView({
   onOpenNoteEditor,
   onOpenVerseCard,
   onOpenCompareVerse,
+  onOverlayOpen,
+  onOverlayClose,
   onToast,
 }: Props) {
   const [selectedVerses, setSelectedVerses] = useState<number[]>([]);
@@ -252,6 +256,7 @@ export function ReaderView({
             onClick={(e) => {
               e.stopPropagation();
               setActiveFootnote(fn);
+              onOverlayOpen('footnote', () => setActiveFootnote(null));
             }}
             title="पाद-टिप्पणी देखें"
           >
@@ -518,7 +523,13 @@ export function ReaderView({
 
       {/* Footnote Popover Sheet */}
       {activeFootnote && (
-        <div className="modal-backdrop" onClick={() => setActiveFootnote(null)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setActiveFootnote(null);
+            onOverlayClose('footnote');
+          }}
+        >
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
             <div className="modal-handle" />
             <div className="modal-header">
@@ -528,7 +539,13 @@ export function ReaderView({
                   ? `(${book?.shortHi} ${activeFootnote.reference.chapter}:${activeFootnote.reference.verse})`
                   : ''}
               </h2>
-              <button className="icon-btn" onClick={() => setActiveFootnote(null)}>
+              <button
+                className="icon-btn"
+                onClick={() => {
+                  setActiveFootnote(null);
+                  onOverlayClose('footnote');
+                }}
+              >
                 <X size={20} />
               </button>
             </div>

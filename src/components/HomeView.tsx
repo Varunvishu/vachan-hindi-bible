@@ -43,11 +43,13 @@ interface Props {
   offlineStatus: string;
   onDownloadOffline: () => void;
   onToggleTheme: () => void;
-  onOpenChapter: (bookId: string, chapter: number, verse?: number) => void;
+  onOpenChapter: (bookId: string, chapter: number, verse?: number, replaceHistory?: boolean) => void;
   onOpenPlan: (planId: string) => void;
   onGoToPlans: () => void;
   onGoToYou: () => void;
   onOpenVerseCard: (text: string, reference: string) => void;
+  onOverlayOpen: (id: string, closeFn: () => void) => void;
+  onOverlayClose: (id: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -78,6 +80,8 @@ export function HomeView({
   onGoToPlans,
   onGoToYou,
   onOpenVerseCard,
+  onOverlayOpen,
+  onOverlayClose,
   onToast,
 }: Props) {
   const todayRef = getTodayVerseRef();
@@ -110,6 +114,7 @@ export function HomeView({
 
   const openTopic = async (topic: GuidedTopic) => {
     setActiveTopic(topic);
+    onOverlayOpen('topic', () => setActiveTopic(null));
     setTopicLoading(true);
     setTopicVerses([]);
     const settled = await Promise.allSettled(
@@ -123,6 +128,11 @@ export function HomeView({
       .map((s) => s.value);
     setTopicVerses(list);
     setTopicLoading(false);
+  };
+
+  const closeTopic = () => {
+    setActiveTopic(null);
+    onOverlayClose('topic');
   };
 
   const recentHighlights = Object.values(highlights)
@@ -398,14 +408,14 @@ export function HomeView({
 
       {/* Guided Topic Verses Modal */}
       {activeTopic && (
-        <div className="modal-backdrop" onClick={() => setActiveTopic(null)}>
+        <div className="modal-backdrop" onClick={closeTopic}>
           <div className="modal-sheet wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-handle" />
             <div className="modal-header">
               <h2 className="modal-title">
                 {activeTopic.emoji} {activeTopic.label} पर प्रमुख वचन
               </h2>
-              <button className="icon-btn" onClick={() => setActiveTopic(null)}>
+              <button className="icon-btn" onClick={closeTopic}>
                 <X size={20} />
               </button>
             </div>
@@ -431,7 +441,7 @@ export function HomeView({
                       className="result-card"
                       onClick={() => {
                         setActiveTopic(null);
-                        onOpenChapter(tv.bookId, tv.chapter, tv.verse);
+                        onOpenChapter(tv.bookId, tv.chapter, tv.verse, true);
                       }}
                     >
                       <div className="result-ref">
