@@ -5,7 +5,7 @@
       "destination": "/assetlinks.json"
     },
     {
-      "source": "/((?!assets/|offline/|\\.well-known/|icon|apple-touch-icon|manifest\\.webmanifest|sw\\.js|assetlinks\\.json).*)",
+      "source": "/((?!api/|assets/|offline/|\\.well-known/|icon|apple-touch-icon|manifest\\.webmanifest|sw\\.js|assetlinks\\.json).*)",
       "destination": "/index.html"
     }
   ],

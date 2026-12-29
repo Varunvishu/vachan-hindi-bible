@@ -38,6 +38,8 @@ interface Props {
   downloadProgress: number;
   downloadStatus: string;
   cachedChapterCount: number;
+  aiCacheCount: number;
+  onClearAICache: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onOpenChapter: (bookId: string, chapter: number, verse?: number) => void;
   onDeleteHighlight: (key: string) => void;
@@ -65,6 +67,8 @@ export function YouView({
   downloadProgress,
   downloadStatus,
   cachedChapterCount,
+  aiCacheCount,
+  onClearAICache,
   onUpdateSettings,
   onOpenChapter,
   onDeleteHighlight,
@@ -421,6 +425,19 @@ export function YouView({
               </span>
               <button className="btn-ghost" style={{ fontSize: 12.5 }} onClick={onClearChapterCache}>
                 अध्याय कैश साफ़ करें
+              </button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+              <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                ऑफ़लाइन सहेजे गए AI अर्थ: {aiCacheCount}
+              </span>
+              <button
+                className="btn-ghost"
+                style={{ fontSize: 12.5 }}
+                disabled={aiCacheCount === 0}
+                onClick={onClearAICache}
+              >
+                AI कैश साफ़ करें
               </button>
             </div>
           </div>

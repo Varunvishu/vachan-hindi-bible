@@ -70,7 +70,9 @@ import { AppearanceSheet } from './components/AppearanceSheet';
 import { VerseCardModal } from './components/VerseCardModal';
 import { NoteEditorModal } from './components/NoteEditorModal';
 import { CompareVerseModal } from './components/CompareVerseModal';
+import { VerseAIModal } from './components/VerseAIModal';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
+import { clearAICache, getCachedAICount } from './services/aiService';
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof Home }[] = [
   { id: 'home', label: 'होम', icon: Home },
@@ -87,7 +89,8 @@ type ModalKind =
   | 'appearance'
   | 'verseCard'
   | 'note'
-  | 'compareVerse';
+  | 'compareVerse'
+  | 'ai';
 
 interface NavState {
   __vachan: 1;
@@ -208,6 +211,14 @@ export function App() {
     verse: number;
     reference: string;
   } | null>(null);
+  const [aiModalState, setAiModalState] = useState<{
+    bookId: string;
+    chapter: number;
+    verse: string | number;
+    reference: string;
+    verseText: string;
+  } | null>(null);
+  const [aiCacheCount, setAiCacheCount] = useState<number>(() => getCachedAICount());
 
   // Cached modal payloads so Browser Forward restores opened sheets safely
   const lastVerseCardRef = useRef<{ text: string; reference: string } | null>(null);
@@ -223,6 +234,13 @@ export function App() {
     chapter: number;
     verse: number;
     reference: string;
+  } | null>(null);
+  const lastAIStateRef = useRef<{
+    bookId: string;
+    chapter: number;
+    verse: string | number;
+    reference: string;
+    verseText: string;
   } | null>(null);
   const overlayClosersRef = useRef<Map<string, () => void>>(new Map());
   const activeOverlayRef = useRef<string | null>(null);
@@ -264,6 +282,7 @@ export function App() {
     setVerseCardState(null);
     setNoteEditorState(null);
     setCompareVerseState(null);
+    setAiModalState(null);
     if (activeOverlayRef.current) {
       const fn = overlayClosersRef.current.get(activeOverlayRef.current);
       if (fn) fn();
@@ -378,6 +397,7 @@ export function App() {
       setVerseCardState(target.modal === 'verseCard' ? lastVerseCardRef.current : null);
       setNoteEditorState(target.modal === 'note' ? lastNoteRef.current : null);
       setCompareVerseState(target.modal === 'compareVerse' ? lastCompareVerseRef.current : null);
+      setAiModalState(target.modal === 'ai' ? lastAIStateRef.current : null);
     };
 
     window.addEventListener('popstate', onPopState);
@@ -861,6 +881,12 @@ export function App() {
               setVerseCardState({ text, reference });
               openModal('verseCard');
             }}
+            onOpenAI={(bId, ch, v, text, reference) => {
+              const payload = { bookId: bId, chapter: ch, verse: v, reference, verseText: text };
+              lastAIStateRef.current = payload;
+              setAiModalState(payload);
+              openModal('ai');
+            }}
             onOverlayOpen={handleOverlayOpen}
             onOverlayClose={handleOverlayClose}
             onToast={showToast}
@@ -918,6 +944,12 @@ export function App() {
               setCompareVerseState(payload);
               openModal('compareVerse');
             }}
+            onOpenAI={(verse, text, reference) => {
+              const payload = { bookId, chapter: chapterNum, verse, reference, verseText: text };
+              lastAIStateRef.current = payload;
+              setAiModalState(payload);
+              openModal('ai');
+            }}
             onOverlayOpen={handleOverlayOpen}
             onOverlayClose={handleOverlayClose}
             onToast={showToast}
@@ -961,6 +993,12 @@ export function App() {
             downloadProgress={downloadProgress}
             downloadStatus={downloadStatus}
             cachedChapterCount={cachedChapterCount}
+            aiCacheCount={aiCacheCount}
+            onClearAICache={() => {
+              clearAICache();
+              setAiCacheCount(0);
+              showToast('AI कैश साफ़ किया गया');
+            }}
             onUpdateSettings={updateSettings}
             onOpenChapter={openChapter}
             onDeleteHighlight={(key) => {
@@ -1109,6 +1147,48 @@ export function App() {
           verse={compareVerseState.verse}
           reference={compareVerseState.reference}
           onClose={() => closeModal('compareVerse', () => setCompareVerseState(null))}
+          onToast={showToast}
+        />
+      )}
+
+      {aiModalState && (
+        <VerseAIModal
+          bookId={aiModalState.bookId}
+          chapter={aiModalState.chapter}
+          verse={aiModalState.verse}
+          reference={aiModalState.reference}
+          verseText={aiModalState.verseText}
+          translationName={`${activeTranslationMeta.name} (${activeTranslationMeta.shortName})`}
+          onSaveToNote={(aiText) => {
+            const now = Date.now();
+            const firstVerseNum = parseInt(String(aiModalState.verse).split('-')[0], 10) || 1;
+            const key = `${aiModalState.bookId}:${aiModalState.chapter}:${firstVerseNum}`;
+            setNotes((prev) => {
+              const next: NoteEntry[] = [
+                {
+                  id: `note-ai-${now}-${Math.random().toString(36).slice(2, 6)}`,
+                  key,
+                  bookId: aiModalState.bookId,
+                  chapter: aiModalState.chapter,
+                  verse: firstVerseNum,
+                  translationId: settings.translationId,
+                  verseText: aiModalState.verseText,
+                  note: aiText,
+                  tags: ['AI अर्थ'],
+                  createdAt: now,
+                  updatedAt: now,
+                },
+                ...prev,
+              ];
+              saveNotes(next);
+              return next;
+            });
+            showToast('AI व्याख्या नोट्स में सहेजी गई! ✓');
+          }}
+          onClose={() => {
+            setAiCacheCount(getCachedAICount());
+            closeModal('ai', () => setAiModalState(null));
+          }}
           onToast={showToast}
         />
       )}

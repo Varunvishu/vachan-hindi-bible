@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   MessageSquarePlus,
   Share2,
+  Sparkles,
   StickyNote,
   X,
 } from 'lucide-react';
@@ -58,6 +59,7 @@ interface Props {
   onOpenNoteEditor: (verse: number, text: string) => void;
   onOpenVerseCard: (text: string, reference: string) => void;
   onOpenCompareVerse: (verse: number, reference: string) => void;
+  onOpenAI: (verse: string | number, text: string, reference: string) => void;
   onOverlayOpen: (id: string, closeFn: () => void) => void;
   onOverlayClose: (id: string) => void;
   onToast: (msg: string) => void;
@@ -97,6 +99,7 @@ export function ReaderView({
   onOpenNoteEditor,
   onOpenVerseCard,
   onOpenCompareVerse,
+  onOpenAI,
   onOverlayOpen,
   onOverlayClose,
   onToast,
@@ -562,18 +565,34 @@ export function ReaderView({
       {selectedVerses.length > 0 && (
         <div className="verse-action-bar">
           <div className="vab-header">
-            <span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {selectedRefLabel}
               {selectedVerses.length > 1 ? ` (${selectedVerses.length} वचन)` : ''}
             </span>
-            <button
-              className="icon-btn"
-              style={{ width: 28, height: 28 }}
-              onClick={() => setSelectedVerses([])}
-              aria-label="चयन रद्द करें"
-            >
-              <X size={16} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <button
+                className="vab-ai-pill"
+                onClick={() => {
+                  const verseKey =
+                    selectedVerses.length === 1
+                      ? selectedVerses[0]
+                      : `${selectedVerses[0]}-${selectedVerses[selectedVerses.length - 1]}`;
+                  onOpenAI(verseKey, selectedCombinedText, selectedRefLabel);
+                  setSelectedVerses([]);
+                }}
+              >
+                <Sparkles size={13} />
+                <span>AI अर्थ</span>
+              </button>
+              <button
+                className="icon-btn"
+                style={{ width: 28, height: 28 }}
+                onClick={() => setSelectedVerses([])}
+                aria-label="चयन रद्द करें"
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
 
           <div className="hl-swatches">

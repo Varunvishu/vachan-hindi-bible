@@ -48,6 +48,7 @@ interface Props {
   onGoToPlans: () => void;
   onGoToYou: () => void;
   onOpenVerseCard: (text: string, reference: string) => void;
+  onOpenAI: (bookId: string, chapter: number, verse: number, text: string, reference: string) => void;
   onOverlayOpen: (id: string, closeFn: () => void) => void;
   onOverlayClose: (id: string) => void;
   onToast: (msg: string) => void;
@@ -80,6 +81,7 @@ export function HomeView({
   onGoToPlans,
   onGoToYou,
   onOpenVerseCard,
+  onOpenAI,
   onOverlayOpen,
   onOverlayClose,
   onToast,
@@ -276,6 +278,14 @@ export function HomeView({
             onClick={() => onOpenChapter(todayRef.bookId, todayRef.chapter, todayRef.verse)}
           >
             <BookOpen size={15} /> पूरा अध्याय पढ़ें
+          </button>
+          <button
+            className="votd-btn"
+            onClick={() =>
+              onOpenAI(todayRef.bookId, todayRef.chapter, todayRef.verse, votdText, todayRefLabel)
+            }
+          >
+            <Sparkles size={15} /> AI अर्थ
           </button>
           <button className="votd-btn" onClick={() => onOpenVerseCard(votdText, todayRefLabel)}>
             <ImageIcon size={15} /> चित्र कार्ड
