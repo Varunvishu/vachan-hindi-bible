@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, RotateCw, SkipForward, X } from 'lucide-react';
-import { ChapterData } from '../types/bible';
+import { ChapterData, UILang } from '../types/bible';
 import { getChapterVerses } from '../services/bibleApi';
-import { getBookById } from '../data/books';
+import { getBookName, UI_COPY } from '../services/i18n';
 
 interface Props {
+  uiLang: UILang;
   chapter: ChapterData;
   speed: number;
   autoNext: boolean;
@@ -23,7 +24,8 @@ function fmtTime(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNextChapter, onClose, onToast }: Props) {
+export function AudioPlayerBar({ uiLang, chapter, speed, autoNext, onChangeSpeed, onNextChapter, onClose, onToast }: Props) {
+  const t = UI_COPY[uiLang];
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [useTTS, setUseTTS] = useState(!chapter.audioUrl);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -32,11 +34,9 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
   const [ttsVerseIdx, setTtsVerseIdx] = useState(0);
   const ttsPlayingRef = useRef(false);
 
-  const book = getBookById(chapter.bookId);
-  const title = `${book?.nameHi || chapter.bookId} ${chapter.chapter}`;
+  const title = `${getBookName(chapter.bookId, uiLang)} ${chapter.chapter}`;
   const verses = getChapterVerses(chapter);
 
-  // Stop speech when unmounting or switching chapter
   const stopTTS = () => {
     ttsPlayingRef.current = false;
     if ('speechSynthesis' in window) {
@@ -75,7 +75,7 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
 
   const speakFrom = (index: number) => {
     if (!('speechSynthesis' in window)) {
-      onToast('आपके ब्राउज़र में वॉइस रीडर समर्थित नहीं है');
+      onToast(t.ttsUnsupported);
       return;
     }
     if (index >= verses.length) {
@@ -125,7 +125,7 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
         .then(() => setIsPlaying(true))
         .catch(() => {
           setUseTTS(true);
-          onToast('MP3 उपलब्ध नहीं — हिन्दी वॉइस रीडर शुरू किया जा रहा है');
+          onToast(t.mp3Fallback);
           speakFrom(0);
         });
     }
@@ -150,12 +150,12 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
           }}
           onError={() => {
             setUseTTS(true);
-            onToast('ऑडियो स्ट्रीम लोड नहीं हुई — वॉइस रीडर पर स्विच किया गया');
+            onToast(t.streamFallback);
           }}
         />
       )}
 
-      <button className="audio-play-btn" onClick={togglePlay} aria-label={isPlaying ? 'रोकें' : 'चलाएँ'}>
+      <button className="audio-play-btn" onClick={togglePlay} aria-label={isPlaying ? t.pause : t.play}>
         {isPlaying ? <Pause size={18} /> : <Play size={18} style={{ marginLeft: 2 }} />}
       </button>
 
@@ -172,16 +172,16 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
               step={1}
               value={currentTime}
               onChange={(e) => {
-                const t = Number(e.target.value);
-                if (audioRef.current) audioRef.current.currentTime = t;
-                setCurrentTime(t);
+                const tm = Number(e.target.value);
+                if (audioRef.current) audioRef.current.currentTime = tm;
+                setCurrentTime(tm);
               }}
             />
             <span className="audio-sub">{fmtTime(duration)}</span>
           </div>
         ) : (
           <div className="audio-sub">
-            वॉइस रीडर • वचन {verses[ttsVerseIdx]?.number || 1} / {verses.length}
+            {t.voiceReader} • {t.verseLabel} {verses[ttsVerseIdx]?.number || 1} / {verses.length}
           </div>
         )}
       </div>
@@ -194,7 +194,7 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
             onClick={() => {
               if (audioRef.current) audioRef.current.currentTime = Math.max(0, audioRef.current.currentTime - 10);
             }}
-            title="10 सेकंड पीछे"
+            title={t.rewind10}
           >
             <RotateCcw size={15} />
           </button>
@@ -204,17 +204,17 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
             onClick={() => {
               if (audioRef.current) audioRef.current.currentTime = Math.min(duration, audioRef.current.currentTime + 10);
             }}
-            title="10 सेकंड आगे"
+            title={t.forward10}
           >
             <RotateCw size={15} />
           </button>
         </>
       )}
 
-      <button className="audio-speed-btn" onClick={cycleSpeed} title="गति बदलें">
+      <button className="audio-speed-btn" onClick={cycleSpeed} title={t.changeSpeed}>
         {speed}x
       </button>
-      <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={onNextChapter} title="अगला अध्याय">
+      <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={onNextChapter} title={t.nextChapter}>
         <SkipForward size={16} />
       </button>
       <button
@@ -225,7 +225,7 @@ export function AudioPlayerBar({ chapter, speed, autoNext, onChangeSpeed, onNext
           audioRef.current?.pause();
           onClose();
         }}
-        title="बंद करें"
+        title={t.close}
       >
         <X size={16} />
       </button>

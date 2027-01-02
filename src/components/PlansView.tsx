@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { ArrowLeft, BookOpen, Check, CheckCircle2, Circle } from 'lucide-react';
 import { READING_PLANS } from '../data/plans';
-import { PlanProgress, ReadingPlan } from '../types/bible';
+import {
+  formatRef,
+  getPlanCategory,
+  getPlanDescription,
+  getPlanTitle,
+  UI_COPY,
+} from '../services/i18n';
+import { PlanProgress, ReadingPlan, UILang } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   selectedPlanId: string | null;
   planProgress: Record<string, PlanProgress>;
   onSelectPlan: (planId: string | null) => void;
@@ -13,7 +21,8 @@ interface Props {
 
 const CATEGORIES = ['सभी', 'सक्रिय', 'शांति', 'सुसमाचार', 'प्रार्थना', 'भजन', 'ज्ञान'] as const;
 
-export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggleDay, onOpenChapter }: Props) {
+export function PlansView({ uiLang, selectedPlanId, planProgress, onSelectPlan, onToggleDay, onOpenChapter }: Props) {
+  const t = UI_COPY[uiLang];
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('सभी');
 
   const activePlan: ReadingPlan | undefined = selectedPlanId
@@ -30,7 +39,7 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
     return (
       <div className="page-container fade-up">
         <button className="btn-ghost" style={{ marginBottom: 14 }} onClick={() => onSelectPlan(null)}>
-          <ArrowLeft size={17} /> सभी योजनाएं
+          <ArrowLeft size={17} /> {t.allPlans}
         </button>
 
         <div
@@ -43,12 +52,12 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
             marginBottom: 22,
           }}
         >
-          <span className="plan-cat">{activePlan.category}</span>
+          <span className="plan-cat">{getPlanCategory(activePlan.category, uiLang)}</span>
           <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 28, margin: '10px 0 6px' }}>
-            {activePlan.title}
+            {getPlanTitle(activePlan, uiLang)}
           </h1>
           <p style={{ margin: '0 0 18px', fontSize: 14.5, opacity: 0.92, lineHeight: 1.55 }}>
-            {activePlan.description}
+            {getPlanDescription(activePlan, uiLang)}
           </p>
 
           <div
@@ -71,15 +80,13 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
             />
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-            <span>
-              {doneCount} / {activePlan.totalDays} दिन पूर्ण ({pct}%)
-            </span>
+            <span>{t.daysDone(doneCount, activePlan.totalDays, pct)}</span>
             {doneCount < activePlan.totalDays && (
               <button
                 className="votd-btn solid"
                 onClick={() => onOpenChapter(nextDay.readings[0].bookId, nextDay.readings[0].chapter)}
               >
-                <BookOpen size={14} /> दिन {nextDay.day} पढ़ें
+                <BookOpen size={14} /> {t.readDayBtn(nextDay.day)}
               </button>
             )}
           </div>
@@ -105,13 +112,13 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
                       color: isDone ? 'var(--success)' : 'var(--text-muted)',
                       flexShrink: 0,
                     }}
-                    title={isDone ? 'पूर्ण चिह्न हटाएँ' : 'पूर्ण चिह्नित करें'}
+                    title={t.markComplete}
                   >
                     {isDone ? <CheckCircle2 size={24} /> : <Circle size={24} />}
                   </button>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.03em' }}>
-                      दिन {d.day} {isDone ? '• पूर्ण ✓' : ''}
+                      {t.dayLabel(d.day)} {isDone ? `• ${t.doneWord} ✓` : ''}
                     </div>
                     <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: 18, margin: '2px 0 6px' }}>
                       {d.title}
@@ -129,7 +136,7 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
                         borderLeft: '2px solid var(--border)',
                       }}
                     >
-                      प्रार्थना: {d.prayer}
+                      {t.prayerLabel}: {d.prayer}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {d.readings.map((r) => (
@@ -139,7 +146,7 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
                           style={{ padding: '7px 14px', fontSize: 12.5 }}
                           onClick={() => onOpenChapter(r.bookId, r.chapter)}
                         >
-                          <BookOpen size={14} /> {r.label}
+                          <BookOpen size={14} /> {formatRef(r.bookId, r.chapter, undefined, uiLang)}
                         </button>
                       ))}
                       <button
@@ -147,7 +154,7 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
                         style={{ padding: '7px 12px', fontSize: 12.5 }}
                         onClick={() => onToggleDay(activePlan.id, d.day)}
                       >
-                        <Check size={14} /> {isDone ? 'पूर्ण' : 'पूर्ण चिह्नित करें'}
+                        <Check size={14} /> {isDone ? t.doneWord : t.markComplete}
                       </button>
                     </div>
                   </div>
@@ -169,10 +176,10 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
   return (
     <div className="page-container fade-up">
       <h1 className="home-title" style={{ marginBottom: 6 }}>
-        पठन योजनाएं
+        {t.plansTitle}
       </h1>
       <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 18px' }}>
-        प्रतिदिन बाइबल पढ़ने की आदत बनाएँ — मनन, प्रार्थना और अध्यायों के साथ।
+        {t.plansSub}
       </p>
 
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 14 }} className="hide-scrollbar">
@@ -182,17 +189,17 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
             className={`pill-chip ${category === cat ? 'active' : ''}`}
             onClick={() => setCategory(cat)}
           >
-            {cat}
+            {getPlanCategory(cat, uiLang)}
           </button>
         ))}
       </div>
 
       {filtered.length === 0 ? (
         <div className="empty-state">
-          <h3>कोई सक्रिय योजना नहीं मिली</h3>
-          <p>किसी भी योजना को खोलें और अपना पहला दिन पूरा करें।</p>
+          <h3>{t.noActivePlans}</h3>
+          <p>{t.noActivePlansSub}</p>
           <button className="btn-primary" onClick={() => setCategory('सभी')}>
-            सभी योजनाएं देखें
+            {t.viewAllPlans}
           </button>
         </div>
       ) : (
@@ -206,17 +213,19 @@ export function PlansView({ selectedPlanId, planProgress, onSelectPlan, onToggle
                   className="plan-banner"
                   style={{ background: `linear-gradient(135deg, ${plan.accentFrom}, ${plan.accentTo})` }}
                 >
-                  <span className="plan-cat">{plan.category}</span>
-                  <span className="plan-days">{plan.totalDays} दिन</span>
+                  <span className="plan-cat">{getPlanCategory(plan.category, uiLang)}</span>
+                  <span className="plan-days">
+                    {plan.totalDays} {t.daysWord}
+                  </span>
                 </div>
                 <div className="plan-card-body">
-                  <h3 className="plan-card-title">{plan.title}</h3>
-                  <p className="plan-card-sub">{plan.description}</p>
+                  <h3 className="plan-card-title">{getPlanTitle(plan, uiLang)}</h3>
+                  <p className="plan-card-sub">{getPlanDescription(plan, uiLang)}</p>
                   <div className="progress-track">
                     <div className="progress-fill" style={{ width: `${pct}%` }} />
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-                    {done > 0 ? `${done} / ${plan.totalDays} दिन पूर्ण (${pct}%)` : 'शुरू करें →'}
+                    {done > 0 ? t.daysDone(done, plan.totalDays, pct) : t.startArrow}
                   </div>
                 </div>
               </div>

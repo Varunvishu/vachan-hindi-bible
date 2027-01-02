@@ -22,6 +22,7 @@ const KEYS = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  uiLang: 'en',
   translationId: 'HINIRV',
   compareTranslationId: null,
   theme: 'light',

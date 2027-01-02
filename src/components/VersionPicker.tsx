@@ -1,8 +1,10 @@
 import { Check, Columns2, Volume2, X } from 'lucide-react';
 import { ENGLISH_TRANSLATIONS, HINDI_TRANSLATIONS } from '../data/translations';
-import { TranslationId } from '../types/bible';
+import { getTranslationDesc, getTranslationDisplayName, UI_COPY } from '../services/i18n';
+import { TranslationId, UILang } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   activeTranslationId: TranslationId;
   compareTranslationId: TranslationId | null;
   mode: 'primary' | 'compare';
@@ -13,6 +15,7 @@ interface Props {
 }
 
 export function VersionPicker({
+  uiLang,
   activeTranslationId,
   compareTranslationId,
   mode,
@@ -21,6 +24,7 @@ export function VersionPicker({
   onSelectCompare,
   onClose,
 }: Props) {
+  const copy = UI_COPY[uiLang];
   const isCompareMode = mode === 'compare';
 
   const renderGroup = (title: string, items: typeof HINDI_TRANSLATIONS) => (
@@ -69,7 +73,7 @@ export function VersionPicker({
                   >
                     {t.shortName}
                   </span>
-                  <span style={{ fontSize: 15, fontWeight: 700 }}>{t.name}</span>
+                  <span style={{ fontSize: 15, fontWeight: 700 }}>{getTranslationDisplayName(t, uiLang)}</span>
                   {t.hasAudio && (
                     <span
                       style={{
@@ -81,7 +85,7 @@ export function VersionPicker({
                         color: 'var(--accent)',
                       }}
                     >
-                      <Volume2 size={12} /> ऑडियो
+                      <Volume2 size={12} /> {copy.audioLabel}
                     </span>
                   )}
                   {isOffline && (
@@ -95,12 +99,12 @@ export function VersionPicker({
                         borderRadius: 99,
                       }}
                     >
-                      ऑफ़लाइन ✓
+                      {copy.offlineTag}
                     </span>
                   )}
                 </div>
                 <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 5, lineHeight: 1.45 }}>
-                  {t.description}
+                  {getTranslationDesc(t, uiLang)}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 5 }}>
                   {t.publisher} • {t.year} • {t.licenseName}
@@ -139,10 +143,10 @@ export function VersionPicker({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {isCompareMode && <Columns2 size={18} color="var(--accent)" />}
             <h2 className="modal-title">
-              {isCompareMode ? 'समानांतर तुलना (Compare) चुनें' : 'बाइबल संस्करण चुनें'}
+              {isCompareMode ? copy.compareVersionTitle : copy.selectVersionTitle}
             </h2>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="बंद करें">
+          <button className="icon-btn" onClick={onClose} aria-label={copy.close}>
             <X size={20} />
           </button>
         </div>
@@ -157,11 +161,11 @@ export function VersionPicker({
                 onClose();
               }}
             >
-              समानांतर तुलना बंद करें
+              {copy.stopCompare}
             </button>
           )}
-          {renderGroup('हिन्दी संस्करण (नवीनतम मुक्त लाइसेंस)', HINDI_TRANSLATIONS)}
-          {renderGroup('English Versions (तुलना एवं अध्ययन के लिए)', ENGLISH_TRANSLATIONS)}
+          {renderGroup(copy.hindiVersionsGroup, HINDI_TRANSLATIONS)}
+          {renderGroup(copy.englishVersionsGroup, ENGLISH_TRANSLATIONS)}
         </div>
       </div>
     </div>

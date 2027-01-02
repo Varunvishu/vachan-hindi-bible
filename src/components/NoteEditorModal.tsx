@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Trash2, X } from 'lucide-react';
-import { NoteEntry } from '../types/bible';
+import { NOTE_TAGS, UI_COPY } from '../services/i18n';
+import { NoteEntry, UILang } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   reference: string;
   verseText: string;
   existingNote?: NoteEntry;
@@ -11,14 +13,13 @@ interface Props {
   onClose: () => void;
 }
 
-const SUGGESTED_TAGS = ['प्रार्थना', 'आशीष', 'सीख', 'विश्वास', 'क्षमा', 'धन्यवाद'];
-
-export function NoteEditorModal({ reference, verseText, existingNote, onSave, onDelete, onClose }: Props) {
+export function NoteEditorModal({ uiLang, reference, verseText, existingNote, onSave, onDelete, onClose }: Props) {
+  const t = UI_COPY[uiLang];
   const [text, setText] = useState(existingNote?.note || '');
   const [tags, setTags] = useState<string[]>(existingNote?.tags || []);
 
   const toggleTag = (tag: string) => {
-    setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+    setTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
   };
 
   return (
@@ -26,8 +27,8 @@ export function NoteEditorModal({ reference, verseText, existingNote, onSave, on
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-handle" />
         <div className="modal-header">
-          <h2 className="modal-title">{existingNote ? 'नोट संपादित करें' : 'नया नोट लिखें'}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="बंद करें">
+          <h2 className="modal-title">{existingNote ? t.editNoteTitle : t.newNoteTitle}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={t.close}>
             <X size={20} />
           </button>
         </div>
@@ -53,7 +54,7 @@ export function NoteEditorModal({ reference, verseText, existingNote, onSave, on
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="इस वचन से आज आपने क्या सीखा? अपने विचार, प्रार्थना या मनन यहाँ लिखें..."
+            placeholder={t.notePlaceholder}
             rows={5}
             autoFocus
             style={{
@@ -71,16 +72,16 @@ export function NoteEditorModal({ reference, verseText, existingNote, onSave, on
           />
 
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
-            टैग चुनें
+            {t.tagsLabel}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 20 }}>
-            {SUGGESTED_TAGS.map((tag) => (
+            {NOTE_TAGS[uiLang].map((tag) => (
               <button
-                key={tag}
-                className={`pill-chip ${tags.includes(tag) ? 'active' : ''}`}
-                onClick={() => toggleTag(tag)}
+                key={tag.key}
+                className={`pill-chip ${tags.includes(tag.key) ? 'active' : ''}`}
+                onClick={() => toggleTag(tag.key)}
               >
-                #{tag}
+                #{tag.label}
               </button>
             ))}
           </div>
@@ -95,14 +96,14 @@ export function NoteEditorModal({ reference, verseText, existingNote, onSave, on
                   onClose();
                 }}
               >
-                <Trash2 size={16} /> हटाएँ
+                <Trash2 size={16} /> {t.deleteLabel}
               </button>
             ) : (
               <div />
             )}
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn-ghost" onClick={onClose}>
-                रद्द करें
+                {t.cancel}
               </button>
               <button
                 className="btn-primary"
@@ -112,7 +113,7 @@ export function NoteEditorModal({ reference, verseText, existingNote, onSave, on
                   onClose();
                 }}
               >
-                सहेजें
+                {t.save}
               </button>
             </div>
           </div>

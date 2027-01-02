@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react';
-import { BOOKS, CATEGORY_LABELS, searchBooks } from '../data/books';
-import { BookCategory, BookMeta, Testament } from '../types/bible';
+import { BOOKS, searchBooks } from '../data/books';
+import { getBookAltName, getBookName, getCategoryLabel, UI_COPY } from '../services/i18n';
+import { BookCategory, BookMeta, Testament, UILang } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   currentBookId: string;
   currentChapter: number;
   onSelect: (bookId: string, chapter: number) => void;
@@ -13,7 +15,8 @@ interface Props {
 const OT_ORDER: BookCategory[] = ['pentateuch', 'history', 'poetry', 'major_prophets', 'minor_prophets'];
 const NT_ORDER: BookCategory[] = ['gospels', 'acts', 'epistles', 'revelation'];
 
-export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onClose }: Props) {
+export function BookChapterPicker({ uiLang, currentBookId, currentChapter, onSelect, onClose }: Props) {
+  const t = UI_COPY[uiLang];
   const [testament, setTestament] = useState<Testament>(
     BOOKS.find((b) => b.id === currentBookId)?.testament || 'NT'
   );
@@ -45,15 +48,17 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {selectedBook && (
-              <button className="icon-btn" onClick={() => setSelectedBook(null)} aria-label="वापस">
+              <button className="icon-btn" onClick={() => setSelectedBook(null)} aria-label={t.back}>
                 <ArrowLeft size={20} />
               </button>
             )}
             <h2 className="modal-title">
-              {selectedBook ? `${selectedBook.nameHi} — अध्याय चुनें` : 'पुस्तक चुनें (66 पुस्तकें)'}
+              {selectedBook
+                ? `${getBookName(selectedBook.id, uiLang)} — ${t.selectChapterSuffix}`
+                : t.bookPickerTitle}
             </h2>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="बंद करें">
+          <button className="icon-btn" onClick={onClose} aria-label={t.close}>
             <X size={20} />
           </button>
         </div>
@@ -65,7 +70,7 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
                 <Search size={18} color="var(--text-muted)" />
                 <input
                   type="text"
-                  placeholder="पुस्तक खोजें (जैसे: यूहन्ना, भजन, Psalms, Genesis)..."
+                  placeholder={t.bookSearchPlaceholder}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   autoFocus
@@ -83,13 +88,13 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
                     className={`picker-tab ${testament === 'OT' ? 'active' : ''}`}
                     onClick={() => setTestament('OT')}
                   >
-                    पुराना नियम (39)
+                    {t.oldTestament} (39)
                   </button>
                   <button
                     className={`picker-tab ${testament === 'NT' ? 'active' : ''}`}
                     onClick={() => setTestament('NT')}
                   >
-                    नया नियम (27)
+                    {t.newTestament} (27)
                   </button>
                 </div>
               )}
@@ -97,9 +102,7 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
               {grouped.map((group) => (
                 <div key={group.category || 'search'}>
                   {group.category && (
-                    <div className="book-group-title">
-                      {CATEGORY_LABELS[group.category].hi} • {CATEGORY_LABELS[group.category].en}
-                    </div>
+                    <div className="book-group-title">{getCategoryLabel(group.category, uiLang)}</div>
                   )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     {group.books.map((book) => (
@@ -115,9 +118,9 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
                         }}
                       >
                         <div>
-                          <div className="book-item-hi">{book.nameHi}</div>
+                          <div className="book-item-hi">{getBookName(book.id, uiLang)}</div>
                           <div className="book-item-en">
-                            {book.nameEn} • {book.chapters} अध्याय
+                            {getBookAltName(book.id, uiLang)} • {book.chapters} {t.chaptersWord}
                           </div>
                         </div>
                         <ChevronRight size={17} color="var(--text-muted)" />
@@ -129,15 +132,15 @@ export function BookChapterPicker({ currentBookId, currentChapter, onSelect, onC
 
               {filteredBooks.length === 0 && (
                 <div className="empty-state">
-                  <h3>कोई पुस्तक नहीं मिली</h3>
-                  <p>हिन्दी या अंग्रेजी में नाम टाइप करके दोबारा प्रयास करें।</p>
+                  <h3>{t.noBookFound}</h3>
+                  <p>{t.noBookFoundSub}</p>
                 </div>
               )}
             </>
           ) : (
             <div>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14 }}>
-                {selectedBook.nameEn} • कुल {selectedBook.chapters} अध्याय
+                {getBookAltName(selectedBook.id, uiLang)} • {t.totalChapters(selectedBook.chapters)}
               </div>
               <div className="number-grid">
                 {Array.from({ length: selectedBook.chapters }, (_, i) => i + 1).map((ch) => (

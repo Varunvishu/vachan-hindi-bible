@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { Copy, X } from 'lucide-react';
 import { TRANSLATIONS } from '../data/translations';
 import { fetchChapter, getVerseText } from '../services/bibleApi';
-import { TranslationId } from '../types/bible';
+import { getTranslationDisplayName, UI_COPY } from '../services/i18n';
+import { TranslationId, UILang } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   bookId: string;
   chapter: number;
   verse: number;
@@ -13,7 +15,8 @@ interface Props {
   onToast: (msg: string) => void;
 }
 
-export function CompareVerseModal({ bookId, chapter, verse, reference, onClose, onToast }: Props) {
+export function CompareVerseModal({ uiLang, bookId, chapter, verse, reference, onClose, onToast }: Props) {
+  const copy = UI_COPY[uiLang];
   const [results, setResults] = useState<Partial<Record<TranslationId, string>>>({});
   const [loading, setLoading] = useState(true);
 
@@ -46,8 +49,10 @@ export function CompareVerseModal({ bookId, chapter, verse, reference, onClose, 
       <div className="modal-sheet wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-handle" />
         <div className="modal-header">
-          <h2 className="modal-title">अनुवाद तुलना — {reference}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="बंद करें">
+          <h2 className="modal-title">
+            {copy.compareVerseTitle} — {reference}
+          </h2>
+          <button className="icon-btn" onClick={onClose} aria-label={copy.close}>
             <X size={20} />
           </button>
         </div>
@@ -82,16 +87,16 @@ export function CompareVerseModal({ bookId, chapter, verse, reference, onClose, 
                       }}
                     >
                       <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}>
-                        {t.shortName} • {t.name}
+                        {t.shortName} • {getTranslationDisplayName(t, uiLang)}
                       </div>
                       <button
                         className="icon-btn"
                         style={{ width: 28, height: 28 }}
                         onClick={() => {
                           navigator.clipboard?.writeText(`“${text}” — ${reference} (${t.shortName})`);
-                          onToast('वचन कॉपी किया गया');
+                          onToast(copy.toastCopiedVerse);
                         }}
-                        title="कॉपी करें"
+                        title={copy.copy}
                       >
                         <Copy size={14} />
                       </button>

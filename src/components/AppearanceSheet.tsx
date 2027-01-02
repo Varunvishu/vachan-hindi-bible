@@ -1,4 +1,5 @@
 import { Minus, Plus, X } from 'lucide-react';
+import { UI_COPY } from '../services/i18n';
 import { AppSettings, ThemeMode } from '../types/bible';
 
 interface Props {
@@ -7,46 +8,48 @@ interface Props {
   onClose: () => void;
 }
 
-const THEMES: { id: ThemeMode; label: string; bg: string; ink: string }[] = [
-  { id: 'light', label: 'श्वेत', bg: '#FAF8F5', ink: '#1F1C18' },
-  { id: 'sepia', label: 'कागज़', bg: '#F4ECDA', ink: '#35291C' },
-  { id: 'dark', label: 'रात्रि', bg: '#1A1A1E', ink: '#F2EEE7' },
-  { id: 'oled', label: 'काला', bg: '#000000', ink: '#F0ECE5' },
-];
-
 export function AppearanceSheet({ settings, onChange, onClose }: Props) {
+  const t = UI_COPY[settings.uiLang];
+  const glyph = settings.uiLang === 'hi' ? 'अ' : 'A';
+  const themes: { id: ThemeMode; label: string; bg: string; ink: string }[] = [
+    { id: 'light', label: t.themeLight, bg: '#FAF8F5', ink: '#1F1C18' },
+    { id: 'sepia', label: t.themeSepia, bg: '#F4ECDA', ink: '#35291C' },
+    { id: 'dark', label: t.themeDark, bg: '#1A1A1E', ink: '#F2EEE7' },
+    { id: 'oled', label: t.themeOled, bg: '#000000', ink: '#F0ECE5' },
+  ];
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-handle" />
         <div className="modal-header">
-          <h2 className="modal-title">पठन सेटिंग्स (Aa)</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="बंद करें">
+          <h2 className="modal-title">{t.appearanceTitle}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={t.close}>
             <X size={20} />
           </button>
         </div>
         <div className="modal-body">
           <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
-            पठन थीम
+            {t.readingTheme}
           </div>
           <div className="theme-grid">
-            {THEMES.map((t) => (
+            {themes.map((th) => (
               <button
-                key={t.id}
-                className={`theme-swatch-btn ${settings.theme === t.id ? 'active' : ''}`}
-                style={{ background: t.bg, color: t.ink }}
-                onClick={() => onChange({ theme: t.id })}
+                key={th.id}
+                className={`theme-swatch-btn ${settings.theme === th.id ? 'active' : ''}`}
+                style={{ background: th.bg, color: th.ink }}
+                onClick={() => onChange({ theme: th.id })}
               >
-                <span style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 700 }}>अ</span>
-                <span>{t.label}</span>
+                <span style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 700 }}>{glyph}</span>
+                <span>{th.label}</span>
               </button>
             ))}
           </div>
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>फ़ॉन्ट शैली</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Serif (साहित्यिक) या Sans (आधुनिक)</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.fontStyle}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.fontStyleSub}</div>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               <button
@@ -54,21 +57,21 @@ export function AppearanceSheet({ settings, onChange, onClose }: Props) {
                 style={{ fontFamily: 'var(--font-serif)' }}
                 onClick={() => onChange({ fontFamily: 'serif' })}
               >
-                सेरिफ़
+                {t.serifLabel}
               </button>
               <button
                 className={`pill-chip ${settings.fontFamily === 'sans' ? 'active' : ''}`}
                 style={{ fontFamily: 'var(--font-sans)' }}
                 onClick={() => onChange({ fontFamily: 'sans' })}
               >
-                सैन्स
+                {t.sansLabel}
               </button>
             </div>
           </div>
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>अक्षर का आकार</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.fontSize}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{settings.fontSize}px</div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -94,14 +97,14 @@ export function AppearanceSheet({ settings, onChange, onClose }: Props) {
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>पंक्ति अंतराल</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>पढ़ने में आसानी के लिए</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.lineSpacing}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.lineSpacingSub}</div>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               {[
-                { label: 'सघन', val: 1.65 },
-                { label: 'सामान्य', val: 1.9 },
-                { label: 'विस्तृत', val: 2.2 },
+                { label: t.spacingCompact, val: 1.65 },
+                { label: t.spacingNormal, val: 1.9 },
+                { label: t.spacingRelaxed, val: 2.2 },
               ].map((opt) => (
                 <button
                   key={opt.val}
@@ -116,82 +119,82 @@ export function AppearanceSheet({ settings, onChange, onClose }: Props) {
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>लेआउट</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>अनुच्छेद या प्रति-पंक्ति एक वचन</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.layoutLabel}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.layoutSub}</div>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               <button
                 className={`pill-chip ${settings.readLayout === 'paragraph' ? 'active' : ''}`}
                 onClick={() => onChange({ readLayout: 'paragraph' })}
               >
-                अनुच्छेद
+                {t.layoutParagraph}
               </button>
               <button
                 className={`pill-chip ${settings.readLayout === 'verse' ? 'active' : ''}`}
                 onClick={() => onChange({ readLayout: 'verse' })}
               >
-                पंक्ति-दर-पंक्ति
+                {t.layoutVerse}
               </button>
             </div>
           </div>
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>यीशु के वचन लाल रंग में</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Red-letter edition (IRV में समर्थित)</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.redLetters}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.redLettersSub}</div>
             </div>
             <button
               className={`toggle-switch ${settings.showRedLetters ? 'on' : ''}`}
               onClick={() => onChange({ showRedLetters: !settings.showRedLetters })}
-              aria-label="यीशु के वचन लाल रंग में"
+              aria-label={t.redLetters}
             />
           </div>
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>वचन संख्या दिखाएँ</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>अध्याय में छोटे संख्या चिह्न</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.verseNumbers}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.verseNumbersSub}</div>
             </div>
             <button
               className={`toggle-switch ${settings.showVerseNumbers ? 'on' : ''}`}
               onClick={() => onChange({ showVerseNumbers: !settings.showVerseNumbers })}
-              aria-label="वचन संख्या"
+              aria-label={t.verseNumbers}
             />
           </div>
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>अनुभाग शीर्षक दिखाएँ</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>अध्याय के भीतर विषय-शीर्षक</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.headingsLabel}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.headingsSub}</div>
             </div>
             <button
               className={`toggle-switch ${settings.showHeadings ? 'on' : ''}`}
               onClick={() => onChange({ showHeadings: !settings.showHeadings })}
-              aria-label="अनुभाग शीर्षक"
+              aria-label={t.headingsLabel}
             />
           </div>
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>पाद-टिप्पणियाँ (Footnotes)</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>अध्ययन हेतु संदर्भ चिह्न (+)</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.footnotesLabel}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.footnotesSub}</div>
             </div>
             <button
               className={`toggle-switch ${settings.showFootnotes ? 'on' : ''}`}
               onClick={() => onChange({ showFootnotes: !settings.showFootnotes })}
-              aria-label="पाद-टिप्पणियाँ"
+              aria-label={t.footnotesLabel}
             />
           </div>
 
           <div className="setting-row">
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>ऑडियो स्वतः अगला अध्याय</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>समाप्ति पर अगला अध्याय स्वतः चलाएँ</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t.autoNextAudio}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.autoNextAudioSub}</div>
             </div>
             <button
               className={`toggle-switch ${settings.autoNextChapter ? 'on' : ''}`}
               onClick={() => onChange({ autoNextChapter: !settings.autoNextChapter })}
-              aria-label="ऑडियो स्वतः अगला अध्याय"
+              aria-label={t.autoNextAudio}
             />
           </div>
         </div>

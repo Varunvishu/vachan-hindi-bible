@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlignCenter, AlignLeft, Download, Share2, X } from 'lucide-react';
+import { UI_COPY } from '../services/i18n';
 import { renderVerseCardToCanvas, VERSE_CARD_TEMPLATES } from '../services/verseCard';
+import { UILang } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   text: string;
   reference: string;
   translationLabel: string;
@@ -10,14 +13,15 @@ interface Props {
   onToast: (msg: string) => void;
 }
 
-export function VerseCardModal({ text, reference, translationLabel, onClose, onToast }: Props) {
+export function VerseCardModal({ uiLang, text, reference, translationLabel, onClose, onToast }: Props) {
+  const t = UI_COPY[uiLang];
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [templateId, setTemplateId] = useState(VERSE_CARD_TEMPLATES[0].id);
   const [ratio, setRatio] = useState<'1:1' | '9:16'>('1:1');
   const [align, setAlign] = useState<'center' | 'left'>('center');
   const [scale, setScale] = useState(1);
 
-  const template = VERSE_CARD_TEMPLATES.find((t) => t.id === templateId) || VERSE_CARD_TEMPLATES[0];
+  const template = VERSE_CARD_TEMPLATES.find((tpl) => tpl.id === templateId) || VERSE_CARD_TEMPLATES[0];
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -40,7 +44,7 @@ export function VerseCardModal({ text, reference, translationLabel, onClose, onT
     link.download = `vachan-${safeName || 'verse'}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
-    onToast('वचन कार्ड डाउनलोड हो गया!');
+    onToast(t.toastCardDownloaded);
   };
 
   const handleShare = async () => {
@@ -65,13 +69,19 @@ export function VerseCardModal({ text, reference, translationLabel, onClose, onT
     }
   };
 
+  const getTemplateShort = (name: string) => {
+    if (uiLang === 'hi') return name.split(' ')[0];
+    const match = name.match(/\(([^)]+)\)/);
+    return match ? match[1] : name;
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-sheet wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-handle" />
         <div className="modal-header">
-          <h2 className="modal-title">वचन चित्र कार्ड बनाएँ</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="बंद करें">
+          <h2 className="modal-title">{t.verseCardTitle}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={t.close}>
             <X size={20} />
           </button>
         </div>
@@ -99,7 +109,7 @@ export function VerseCardModal({ text, reference, translationLabel, onClose, onT
           </div>
 
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
-            पृष्ठभूमि चुनें
+            {t.chooseBg}
           </div>
           <div
             style={{
@@ -129,7 +139,7 @@ export function VerseCardModal({ text, reference, translationLabel, onClose, onT
                   padding: '0 4px',
                 }}
               >
-                {tpl.name.split(' ')[0]}
+                {getTemplateShort(tpl.name)}
               </button>
             ))}
           </div>
@@ -137,10 +147,10 @@ export function VerseCardModal({ text, reference, translationLabel, onClose, onT
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
             <div style={{ display: 'flex', gap: 6 }}>
               <button className={`pill-chip ${ratio === '1:1' ? 'active' : ''}`} onClick={() => setRatio('1:1')}>
-                1:1 पोस्ट
+                {t.ratioSquare}
               </button>
               <button className={`pill-chip ${ratio === '9:16' ? 'active' : ''}`} onClick={() => setRatio('9:16')}>
-                9:16 स्टोरी
+                {t.ratioStory}
               </button>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -152,7 +162,7 @@ export function VerseCardModal({ text, reference, translationLabel, onClose, onT
               </button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 140 }}>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>आकार</span>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.sizeLabel}</span>
               <input
                 type="range"
                 min={0.85}
@@ -167,10 +177,10 @@ export function VerseCardModal({ text, reference, translationLabel, onClose, onT
 
           <div style={{ display: 'flex', gap: 10 }}>
             <button className="btn-primary" style={{ flex: 1 }} onClick={handleDownload}>
-              <Download size={17} /> PNG डाउनलोड करें
+              <Download size={17} /> {t.downloadPng}
             </button>
             <button className="btn-secondary" style={{ flex: 1 }} onClick={handleShare}>
-              <Share2 size={17} /> साझा करें
+              <Share2 size={17} /> {t.share}
             </button>
           </div>
         </div>

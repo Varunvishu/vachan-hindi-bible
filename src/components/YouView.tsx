@@ -7,12 +7,18 @@ import {
   Download,
   ExternalLink,
   Highlighter,
+  Languages,
   StickyNote,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { getBookById } from '../data/books';
 import { HINDI_TRANSLATIONS, TRANSLATION_MAP } from '../data/translations';
+import {
+  formatRef,
+  getBookName,
+  getTranslationDisplayName,
+  UI_COPY,
+} from '../services/i18n';
 import {
   AppSettings,
   BookmarkEntry,
@@ -24,6 +30,7 @@ import {
   ReadingStats,
   ThemeMode,
   TranslationId,
+  UILang,
 } from '../types/bible';
 
 interface Props {
@@ -41,6 +48,7 @@ interface Props {
   aiCacheCount: number;
   onClearAICache: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
+  onSetUILang: (lang: UILang) => void;
   onOpenChapter: (bookId: string, chapter: number, verse?: number) => void;
   onDeleteHighlight: (key: string) => void;
   onDeleteBookmark: (key: string) => void;
@@ -70,6 +78,7 @@ export function YouView({
   aiCacheCount,
   onClearAICache,
   onUpdateSettings,
+  onSetUILang,
   onOpenChapter,
   onDeleteHighlight,
   onDeleteBookmark,
@@ -81,6 +90,10 @@ export function YouView({
   onExportBackup,
   onImportBackup,
 }: Props) {
+  const uiLang = settings.uiLang;
+  const copy = UI_COPY[uiLang];
+  const glyph = uiLang === 'hi' ? 'अ' : 'A';
+
   const [tab, setTab] = useState<YouSubTab>('highlights');
   const [hlFilter, setHlFilter] = useState<HighlightColor | 'all'>('all');
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -90,50 +103,49 @@ export function YouView({
     .sort((a, b) => b.createdAt - a.createdAt);
 
   const bookmarkList = Object.values(bookmarks).sort((a, b) => b.createdAt - a.createdAt);
-
   const sortedNotes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
     <div className="page-container fade-up">
       <h1 className="home-title" style={{ marginBottom: 4 }}>
-        मेरी लाइब्रेरी
+        {copy.libraryTitle}
       </h1>
       <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 18px' }}>
-        आपके हाइलाइट्स, नोट्स, बुकमार्क, ऑफ़लाइन बाइबल और सेटिंग्स
+        {copy.librarySub}
       </p>
 
       {/* Stats Grid */}
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-value">{stats.streak}</div>
-          <div className="stat-label">दिन श्रृंखला 🔥</div>
+          <div className="stat-label">{copy.statDays}</div>
         </div>
         <div className="stat-card">
           <div className="stat-value">{stats.chaptersRead.length}</div>
-          <div className="stat-label">अध्याय पढ़े</div>
+          <div className="stat-label">{copy.statChapters}</div>
         </div>
         <div className="stat-card">
           <div className="stat-value">{Object.keys(highlights).length + notes.length}</div>
-          <div className="stat-label">हाइलाइट्स व नोट्स</div>
+          <div className="stat-label">{copy.statSaved}</div>
         </div>
       </div>
 
       {/* Sub-tabs */}
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 14 }} className="hide-scrollbar">
         <button className={`pill-chip ${tab === 'highlights' ? 'active' : ''}`} onClick={() => setTab('highlights')}>
-          <Highlighter size={13} /> हाइलाइट्स ({Object.keys(highlights).length})
+          <Highlighter size={13} /> {copy.tabHighlights} ({Object.keys(highlights).length})
         </button>
         <button className={`pill-chip ${tab === 'bookmarks' ? 'active' : ''}`} onClick={() => setTab('bookmarks')}>
-          <Bookmark size={13} /> बुकमार्क ({bookmarkList.length})
+          <Bookmark size={13} /> {copy.tabBookmarks} ({bookmarkList.length})
         </button>
         <button className={`pill-chip ${tab === 'notes' ? 'active' : ''}`} onClick={() => setTab('notes')}>
-          <StickyNote size={13} /> नोट्स ({notes.length})
+          <StickyNote size={13} /> {copy.tabNotes} ({notes.length})
         </button>
         <button className={`pill-chip ${tab === 'history' ? 'active' : ''}`} onClick={() => setTab('history')}>
-          <Clock size={13} /> इतिहास
+          <Clock size={13} /> {copy.tabHistory}
         </button>
         <button className={`pill-chip ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>
-          <Database size={13} /> ऑफ़लाइन व सेटिंग्स
+          <Database size={13} /> {copy.tabSettings}
         </button>
       </div>
 
@@ -146,7 +158,7 @@ export function YouView({
               onClick={() => setHlFilter('all')}
               style={{ padding: '4px 12px', fontSize: 12 }}
             >
-              सभी
+              {copy.filterAll}
             </button>
             {(['yellow', 'green', 'blue', 'pink', 'purple'] as HighlightColor[]).map((c) => (
               <button
@@ -166,49 +178,43 @@ export function YouView({
           {highlightList.length === 0 ? (
             <div className="empty-state">
               <Highlighter size={32} />
-              <h3>अभी कोई हाइलाइट नहीं है</h3>
-              <p>बाइबल पढ़ते समय किसी भी वचन पर टैप करके रंग चुनें।</p>
+              <h3>{copy.noHighlights}</h3>
+              <p>{copy.noHighlightsSub}</p>
             </div>
           ) : (
-            highlightList.map((hl) => {
-              const b = getBookById(hl.bookId);
-              return (
-                <div key={hl.key} className="result-card">
-                  <div className="result-ref">
-                    <button
-                      onClick={() => onOpenChapter(hl.bookId, hl.chapter, hl.verse)}
-                      style={{ color: 'var(--accent)', fontWeight: 700 }}
-                    >
-                      {b?.nameHi || hl.bookId} {hl.chapter}:{hl.verse}
-                    </button>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        style={{
-                          width: 12,
-                          height: 12,
-                          borderRadius: '50%',
-                          background: `var(--hl-${hl.color}-swatch)`,
-                        }}
-                      />
-                      <button
-                        className="icon-btn"
-                        style={{ width: 28, height: 28 }}
-                        onClick={() => onDeleteHighlight(hl.key)}
-                        title="हटाएँ"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                  <div
-                    className="result-text"
+            highlightList.map((hl) => (
+              <div key={hl.key} className="result-card">
+                <div className="result-ref">
+                  <button
                     onClick={() => onOpenChapter(hl.bookId, hl.chapter, hl.verse)}
+                    style={{ color: 'var(--accent)', fontWeight: 700 }}
                   >
-                    {hl.text}
+                    {formatRef(hl.bookId, hl.chapter, hl.verse, uiLang)}
+                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: '50%',
+                        background: `var(--hl-${hl.color}-swatch)`,
+                      }}
+                    />
+                    <button
+                      className="icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      onClick={() => onDeleteHighlight(hl.key)}
+                      title={copy.remove}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
-              );
-            })
+                <div className="result-text" onClick={() => onOpenChapter(hl.bookId, hl.chapter, hl.verse)}>
+                  {hl.text}
+                </div>
+              </div>
+            ))
           )}
         </div>
       )}
@@ -219,35 +225,33 @@ export function YouView({
           {bookmarkList.length === 0 ? (
             <div className="empty-state">
               <Bookmark size={32} />
-              <h3>कोई बुकमार्क सहेजा नहीं गया</h3>
-              <p>किसी वचन को बुकमार्क करके बाद में आसानी से खोलें।</p>
+              <h3>{copy.noBookmarks}</h3>
+              <p>{copy.noBookmarksSub}</p>
             </div>
           ) : (
-            bookmarkList.map((bm) => {
-              const b = getBookById(bm.bookId);
-              return (
-                <div key={bm.key} className="result-card">
-                  <div className="result-ref">
-                    <button
-                      onClick={() => onOpenChapter(bm.bookId, bm.chapter, bm.verse)}
-                      style={{ color: 'var(--accent)', fontWeight: 700 }}
-                    >
-                      {b?.nameHi || bm.bookId} {bm.chapter}:{bm.verse}
-                    </button>
-                    <button
-                      className="icon-btn"
-                      style={{ width: 28, height: 28 }}
-                      onClick={() => onDeleteBookmark(bm.key)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                  <div className="result-text" onClick={() => onOpenChapter(bm.bookId, bm.chapter, bm.verse)}>
-                    {bm.text}
-                  </div>
+            bookmarkList.map((bm) => (
+              <div key={bm.key} className="result-card">
+                <div className="result-ref">
+                  <button
+                    onClick={() => onOpenChapter(bm.bookId, bm.chapter, bm.verse)}
+                    style={{ color: 'var(--accent)', fontWeight: 700 }}
+                  >
+                    {formatRef(bm.bookId, bm.chapter, bm.verse, uiLang)}
+                  </button>
+                  <button
+                    className="icon-btn"
+                    style={{ width: 28, height: 28 }}
+                    onClick={() => onDeleteBookmark(bm.key)}
+                    title={copy.remove}
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
-              );
-            })
+                <div className="result-text" onClick={() => onOpenChapter(bm.bookId, bm.chapter, bm.verse)}>
+                  {bm.text}
+                </div>
+              </div>
+            ))
           )}
         </div>
       )}
@@ -258,60 +262,62 @@ export function YouView({
           {sortedNotes.length === 0 ? (
             <div className="empty-state">
               <StickyNote size={32} />
-              <h3>अभी कोई नोट नहीं है</h3>
-              <p>किसी वचन पर टैप करके अपने विचार और प्रार्थनाएँ सहेजें।</p>
+              <h3>{copy.noNotes}</h3>
+              <p>{copy.noNotesSub}</p>
             </div>
           ) : (
-            sortedNotes.map((n) => {
-              const b = getBookById(n.bookId);
-              return (
-                <div key={n.id} className="result-card">
-                  <div className="result-ref">
+            sortedNotes.map((n) => (
+              <div key={n.id} className="result-card">
+                <div className="result-ref">
+                  <button
+                    onClick={() => onOpenChapter(n.bookId, n.chapter, n.verse)}
+                    style={{ color: 'var(--accent)', fontWeight: 700 }}
+                  >
+                    {formatRef(n.bookId, n.chapter, n.verse, uiLang)}
+                  </button>
+                  <div style={{ display: 'flex', gap: 6 }}>
                     <button
-                      onClick={() => onOpenChapter(n.bookId, n.chapter, n.verse)}
-                      style={{ color: 'var(--accent)', fontWeight: 700 }}
+                      className="btn-ghost"
+                      style={{ fontSize: 12, padding: '2px 8px' }}
+                      onClick={() => onEditNote(n)}
                     >
-                      {b?.nameHi || n.bookId} {n.chapter}:{n.verse}
+                      {copy.edit}
                     </button>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button className="btn-ghost" style={{ fontSize: 12, padding: '2px 8px' }} onClick={() => onEditNote(n)}>
-                        संपादित
-                      </button>
-                      <button
-                        className="icon-btn"
-                        style={{ width: 28, height: 28 }}
-                        onClick={() => onDeleteNote(n.id)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 8 }}>{n.note}</div>
-                  {n.tags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-                      {n.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          style={{
-                            fontSize: 11,
-                            padding: '2px 8px',
-                            borderRadius: 99,
-                            background: 'var(--accent-soft)',
-                            color: 'var(--accent)',
-                            fontWeight: 600,
-                          }}
-                        >
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'var(--font-serif)' }}>
-                    “{n.verseText.length > 110 ? `${n.verseText.slice(0, 110)}…` : n.verseText}”
+                    <button
+                      className="icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      onClick={() => onDeleteNote(n.id)}
+                      title={copy.remove}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
-              );
-            })
+                <div style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 8 }}>{n.note}</div>
+                {n.tags.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                    {n.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        style={{
+                          fontSize: 11,
+                          padding: '2px 8px',
+                          borderRadius: 99,
+                          background: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'var(--font-serif)' }}>
+                  “{n.verseText.length > 110 ? `${n.verseText.slice(0, 110)}…` : n.verseText}”
+                </div>
+              </div>
+            ))
           )}
         </div>
       )}
@@ -322,13 +328,12 @@ export function YouView({
           {history.length === 0 ? (
             <div className="empty-state">
               <Clock size={32} />
-              <h3>पठन इतिहास खाली है</h3>
-              <p>आपके द्वारा पढ़े गए अध्याय यहाँ दिखाई देंगे।</p>
+              <h3>{copy.noHistory}</h3>
+              <p>{copy.noHistorySub}</p>
             </div>
           ) : (
             history.map((h, i) => {
-              const b = getBookById(h.bookId);
-              const t = TRANSLATION_MAP[h.translationId];
+              const tMeta = TRANSLATION_MAP[h.translationId];
               return (
                 <button
                   key={`${h.bookId}-${h.chapter}-${i}`}
@@ -338,13 +343,15 @@ export function YouView({
                 >
                   <div>
                     <div style={{ fontSize: 15.5, fontWeight: 700 }}>
-                      {b?.nameHi || h.bookId} {h.chapter}
+                      {getBookName(h.bookId, uiLang)} {h.chapter}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {t?.shortName} • {new Date(h.timestamp).toLocaleDateString('hi-IN')}
+                      {tMeta?.shortName} • {new Date(h.timestamp).toLocaleDateString(uiLang === 'hi' ? 'hi-IN' : 'en-IN')}
                     </div>
                   </div>
-                  <span style={{ fontSize: 12.5, color: 'var(--accent)', fontWeight: 600 }}>खोलें →</span>
+                  <span style={{ fontSize: 12.5, color: 'var(--accent)', fontWeight: 600 }}>
+                    {copy.open} →
+                  </span>
                 </button>
               );
             })
@@ -355,19 +362,44 @@ export function YouView({
       {/* Offline & Settings */}
       {tab === 'settings' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* App Interface Language Card */}
+          <div className="card" style={{ padding: '18px 20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Languages size={18} color="var(--accent)" />
+              <h3 style={{ margin: 0, fontSize: 16 }}>{copy.appLangTitle}</h3>
+            </div>
+            <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {copy.appLangSub}
+            </p>
+            <div className="picker-tabs" style={{ marginBottom: 0 }}>
+              <button
+                className={`picker-tab ${uiLang === 'en' ? 'active' : ''}`}
+                onClick={() => onSetUILang('en')}
+              >
+                English (UI)
+              </button>
+              <button
+                className={`picker-tab ${uiLang === 'hi' ? 'active' : ''}`}
+                onClick={() => onSetUILang('hi')}
+              >
+                हिन्दी (UI)
+              </button>
+            </div>
+          </div>
+
           {/* Offline Bible Downloads */}
           <div className="card" style={{ padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>ऑफ़लाइन हिन्दी बाइबल डाउनलोड</h3>
+            <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>{copy.offlineDownloadsTitle}</h3>
             <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)' }}>
-              पूरी 66 पुस्तकों को अपने डिवाइस में सहेजें ताकि इंटरनेट के बिना भी पढ़ाई और तेज़ खोज कर सकें।
+              {copy.offlineDownloadsSub}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {HINDI_TRANSLATIONS.map((t) => {
-                const meta = offlineMetas[t.id];
-                const isDl = downloadingId === t.id;
+              {HINDI_TRANSLATIONS.map((tr) => {
+                const meta = offlineMetas[tr.id];
+                const isDl = downloadingId === tr.id;
                 return (
                   <div
-                    key={t.id}
+                    key={tr.id}
                     style={{
                       padding: 12,
                       borderRadius: 'var(--radius-sm)',
@@ -378,34 +410,34 @@ export function YouView({
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                       <div>
                         <div style={{ fontWeight: 700, fontSize: 14 }}>
-                          {t.shortName} • {t.name}
+                          {tr.shortName} • {getTranslationDisplayName(tr, uiLang)}
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
                           {meta
-                            ? `${meta.verseCount.toLocaleString()} वचन • ${(meta.sizeBytes / 1048576).toFixed(1)} MB ${meta.version === 2 ? '(शीर्षक, लाल अक्षर, टिप्पणियाँ सहित)' : ''} ✓`
+                            ? `${meta.verseCount.toLocaleString()} ${uiLang === 'hi' ? 'वचन' : 'verses'} • ${(meta.sizeBytes / 1048576).toFixed(1)} MB ${meta.version === 2 ? copy.richIncluded : ''} ✓`
                             : isDl
                               ? downloadStatus
-                              : t.id === 'HINIRV'
-                                ? 'इनबिल्ट 66 पुस्तकें • शीर्षक, लाल अक्षर व टिप्पणियों सहित'
-                                : 'सभी 66 पुस्तकें, 1,189 अध्याय'}
+                              : tr.id === 'HINIRV'
+                                ? copy.inbuiltRichDesc
+                                : copy.all66Desc}
                         </div>
                       </div>
                       {meta ? (
                         <button
                           className="btn-secondary"
                           style={{ padding: '6px 12px', fontSize: 12, color: 'var(--danger)' }}
-                          onClick={() => onDeletePack(t.id)}
+                          onClick={() => onDeletePack(tr.id)}
                         >
-                          <Trash2 size={14} /> हटाएँ
+                          <Trash2 size={14} /> {copy.remove}
                         </button>
                       ) : (
                         <button
                           className="btn-primary"
                           style={{ padding: '7px 14px', fontSize: 12.5 }}
                           disabled={!!downloadingId}
-                          onClick={() => onDownloadPack(t.id)}
+                          onClick={() => onDownloadPack(tr.id)}
                         >
-                          <Download size={14} /> {isDl ? `${downloadProgress}%` : 'डाउनलोड'}
+                          <Download size={14} /> {isDl ? `${downloadProgress}%` : copy.download}
                         </button>
                       )}
                     </div>
@@ -421,15 +453,15 @@ export function YouView({
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
               <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                कैश किए गए अध्याय: {cachedChapterCount}
+                {copy.cachedChapters(cachedChapterCount)}
               </span>
               <button className="btn-ghost" style={{ fontSize: 12.5 }} onClick={onClearChapterCache}>
-                अध्याय कैश साफ़ करें
+                {copy.clearChapterCache}
               </button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
               <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                ऑफ़लाइन सहेजे गए AI अर्थ: {aiCacheCount}
+                {copy.cachedAI(aiCacheCount)}
               </span>
               <button
                 className="btn-ghost"
@@ -437,31 +469,31 @@ export function YouView({
                 disabled={aiCacheCount === 0}
                 onClick={onClearAICache}
               >
-                AI कैश साफ़ करें
+                {copy.clearAICache}
               </button>
             </div>
           </div>
 
           {/* Theme Quick Switch */}
           <div className="card" style={{ padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>थीम</h3>
+            <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>{copy.themeTitle}</h3>
             <div className="theme-grid" style={{ marginBottom: 0 }}>
               {(
                 [
-                  { id: 'light', label: 'श्वेत', bg: '#FAF8F5', ink: '#1F1C18' },
-                  { id: 'sepia', label: 'कागज़', bg: '#F4ECDA', ink: '#35291C' },
-                  { id: 'dark', label: 'रात्रि', bg: '#1A1A1E', ink: '#F2EEE7' },
-                  { id: 'oled', label: 'काला', bg: '#000000', ink: '#F0ECE5' },
+                  { id: 'light', label: copy.themeLight, bg: '#FAF8F5', ink: '#1F1C18' },
+                  { id: 'sepia', label: copy.themeSepia, bg: '#F4ECDA', ink: '#35291C' },
+                  { id: 'dark', label: copy.themeDark, bg: '#1A1A1E', ink: '#F2EEE7' },
+                  { id: 'oled', label: copy.themeOled, bg: '#000000', ink: '#F0ECE5' },
                 ] as { id: ThemeMode; label: string; bg: string; ink: string }[]
-              ).map((t) => (
+              ).map((th) => (
                 <button
-                  key={t.id}
-                  className={`theme-swatch-btn ${settings.theme === t.id ? 'active' : ''}`}
-                  style={{ background: t.bg, color: t.ink }}
-                  onClick={() => onUpdateSettings({ theme: t.id })}
+                  key={th.id}
+                  className={`theme-swatch-btn ${settings.theme === th.id ? 'active' : ''}`}
+                  style={{ background: th.bg, color: th.ink }}
+                  onClick={() => onUpdateSettings({ theme: th.id })}
                 >
-                  <span style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 700 }}>अ</span>
-                  <span>{t.label}</span>
+                  <span style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 700 }}>{glyph}</span>
+                  <span>{th.label}</span>
                 </button>
               ))}
             </div>
@@ -469,16 +501,16 @@ export function YouView({
 
           {/* Backup & Restore */}
           <div className="card" style={{ padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>बैकअप और रीस्टोर</h3>
+            <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>{copy.backupTitle}</h3>
             <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)' }}>
-              अपने सभी हाइलाइट्स, नोट्स, बुकमार्क और पठन योजनाओं का JSON बैकअप सुरक्षित रखें।
+              {copy.backupSub}
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button className="btn-secondary" onClick={onExportBackup}>
-                <Download size={16} /> बैकअप डाउनलोड करें
+                <Download size={16} /> {copy.exportBackup}
               </button>
               <button className="btn-secondary" onClick={() => fileRef.current?.click()}>
-                <Upload size={16} /> बैकअप रीस्टोर करें
+                <Upload size={16} /> {copy.importBackup}
               </button>
               <input
                 ref={fileRef}
@@ -496,9 +528,9 @@ export function YouView({
 
           {/* Open Licenses & Attribution */}
           <div className="card" style={{ padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>वचन के बारे में एवं मुक्त लाइसेंस</h3>
+            <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{copy.aboutTitle}</h3>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 10px' }}>
-              यह ऐप आधुनिक, खुले लाइसेंस (CC BY-SA 4.0 / Public Domain) वाले बाइबल अनुवादों का उपयोग करता है:
+              {copy.aboutSub}
             </p>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.75 }}>
               <li>
@@ -525,7 +557,7 @@ export function YouView({
               </li>
             </ul>
             <div style={{ marginTop: 12, fontSize: 11.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
-              <CheckCircle2 size={13} color="var(--success)" /> सभी व्यक्तिगत डेटा (हाइलाइट्स, नोट्स, बुकमार्क) केवल आपके डिवाइस पर सुरक्षित रहते हैं।
+              <CheckCircle2 size={13} color="var(--success)" /> {copy.privacyNote}
             </div>
           </div>
         </div>

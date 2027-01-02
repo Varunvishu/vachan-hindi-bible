@@ -17,8 +17,11 @@ import {
   ExplainMode,
   stripMarkdownForShare,
 } from '../services/aiService';
+import { UI_COPY } from '../services/i18n';
+import { UILang } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   bookId: string;
   chapter: number;
   verse: string | number;
@@ -108,6 +111,7 @@ function FormattedAnswer({ text }: { text: string }) {
 }
 
 export function VerseAIModal({
+  uiLang,
   bookId,
   chapter,
   verse,
@@ -118,6 +122,7 @@ export function VerseAIModal({
   onClose,
   onToast,
 }: Props) {
+  const copy = UI_COPY[uiLang];
   const [language, setLanguage] = useState<ExplainLang>(() => loadLangPref());
   const [mode, setMode] = useState<Exclude<ExplainMode, 'followup'>>('meaning');
   const [answer, setAnswer] = useState('');
@@ -221,7 +226,7 @@ export function VerseAIModal({
   const handleCopy = () => {
     if (!answer) return;
     navigator.clipboard?.writeText(buildShareText());
-    onToast('AI व्याख्या कॉपी की गई!');
+    onToast(copy.aiCopiedToast);
   };
 
   const handleShare = async () => {
@@ -255,7 +260,7 @@ export function VerseAIModal({
             </span>
             <div>
               <h2 className="modal-title" style={{ lineHeight: 1.15 }}>
-                वचन AI व्याख्या
+                {copy.aiTitle}
               </h2>
               <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{reference}</div>
             </div>
@@ -264,19 +269,19 @@ export function VerseAIModal({
             {answer && !loading && (
               <button
                 className="icon-btn"
-                title="नया उत्तर बनाएँ"
+                title={copy.aiNewAnswer}
                 onClick={() => void loadExplanation(mode, language, true)}
               >
                 <RefreshCw size={16} />
               </button>
             )}
-            <button className="icon-btn" onClick={onClose} aria-label="बंद करें">
+            <button className="icon-btn" onClick={onClose} aria-label={copy.close}>
               <X size={20} />
             </button>
           </div>
         </div>
 
-        <div className="modal-body" style={{ paddingBottom: 14 }}>
+        <div className="modal-body" style={{ paddingBottom: 14, scrollPaddingTop: 12 }}>
           {/* Selected Verse Preview */}
           <div className="ai-verse-box">
             <div className="ai-verse-ref">{reference}</div>
@@ -300,7 +305,7 @@ export function VerseAIModal({
             </div>
             {fromCache && !loading && (
               <span className="ai-cached-pill">
-                <CheckCircle2 size={12} /> ऑफ़लाइन सहेजा गया
+                <CheckCircle2 size={12} /> {copy.aiSavedOffline}
               </span>
             )}
           </div>
@@ -345,21 +350,19 @@ export function VerseAIModal({
                 {error.code === 'OFFLINE' ? <WifiOff size={17} /> : <Sparkles size={17} />}
                 <span>
                   {error.code === 'OFFLINE'
-                    ? language === 'en'
-                      ? 'Internet Needed'
-                      : 'इंटरनेट आवश्यक है'
+                    ? copy.aiInternetNeeded
                     : error.code === 'MISSING_API_KEY'
-                      ? 'API Key सेटअप आवश्यक'
-                      : 'समस्या आई'}
+                      ? copy.aiSetupNeeded
+                      : copy.aiErrorTitle}
                 </span>
               </div>
               <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55 }}>{error.message}</p>
               {error.code === 'MISSING_API_KEY' && (
                 <div className="ai-setup-steps">
-                  <div>1. Google AI Studio (<strong>aistudio.google.com/apikey</strong>) से मुफ़्त API Key बनाएँ</div>
-                  <div>2. Vercel Dashboard → <strong>vachan-hindi-bible</strong> → Settings → Environment Variables खोलें</div>
-                  <div>3. Name: <code>GEMINI_API_KEY</code> और अपनी Key पेस्ट करके Save करें</div>
-                  <div>4. Vercel में 1 बार Redeploy करें — AI तुरंत चालू हो जाएगा!</div>
+                  <div>1. Google AI Studio (<strong>aistudio.google.com/apikey</strong>) → Create API key</div>
+                  <div>2. Vercel Dashboard → <strong>vachan-hindi-bible</strong> → Settings → Environment Variables</div>
+                  <div>3. Key: <code>GEMINI_API_KEY</code> → Paste key → Save</div>
+                  <div>4. Redeploy once on Vercel!</div>
                 </div>
               )}
               {error.code !== 'MISSING_API_KEY' && (
@@ -368,7 +371,7 @@ export function VerseAIModal({
                   style={{ marginTop: 6 }}
                   onClick={() => void loadExplanation(mode, language, true)}
                 >
-                  पुनः प्रयास करें
+                  {copy.retry}
                 </button>
               )}
             </div>
@@ -377,13 +380,13 @@ export function VerseAIModal({
               <FormattedAnswer text={answer} />
               <div className="ai-answer-actions">
                 <button className="btn-secondary" onClick={handleSaveNote}>
-                  <StickyNote size={14} /> नोट में सहेजें
+                  <StickyNote size={14} /> {copy.aiSaveToNote}
                 </button>
                 <button className="btn-secondary" onClick={handleCopy}>
-                  <Copy size={14} /> कॉपी
+                  <Copy size={14} /> {copy.copy}
                 </button>
                 <button className="btn-secondary" onClick={handleShare}>
-                  <Share2 size={14} /> साझा
+                  <Share2 size={14} /> {copy.share}
                 </button>
               </div>
             </div>

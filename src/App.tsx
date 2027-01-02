@@ -23,6 +23,7 @@ import {
   PlanProgress,
   ReadingStats,
   TranslationId,
+  UILang,
 } from './types/bible';
 import {
   computeUpdatedStats,
@@ -73,6 +74,7 @@ import { CompareVerseModal } from './components/CompareVerseModal';
 import { VerseAIModal } from './components/VerseAIModal';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { clearAICache, getCachedAICount } from './services/aiService';
+import { formatRef, getTranslationDisplayName, UI_COPY } from './services/i18n';
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof Home }[] = [
   { id: 'home', label: 'होम', icon: Home },
@@ -404,15 +406,45 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Apply theme to root element
+  // Apply theme & UI language to root element
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
+    document.documentElement.setAttribute('lang', settings.uiLang);
     saveSettings(settings);
   }, [settings]);
+
+  const uiLang: UILang = settings.uiLang === 'hi' ? 'hi' : 'en';
+  const copy = UI_COPY[uiLang];
+  const copyRef = useRef(copy);
+  copyRef.current = copy;
+
+  const navItems: { id: ActiveTab; label: string; icon: typeof Home }[] = [
+    { id: 'home', label: copy.navHome, icon: Home },
+    { id: 'read', label: copy.navRead, icon: BookOpen },
+    { id: 'plans', label: copy.navPlans, icon: CalendarCheck2 },
+    { id: 'search', label: copy.navSearch, icon: Search },
+    { id: 'you', label: copy.navYou, icon: User },
+  ];
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
+
+  const setUILang = useCallback(
+    (lang: UILang) => {
+      setSettings((prev) => ({ ...prev, uiLang: lang }));
+      showToast(UI_COPY[lang].toastLangSwitched);
+    },
+    [showToast]
+  );
+
+  const toggleUILang = useCallback(() => {
+    setSettings((prev) => {
+      const next: UILang = prev.uiLang === 'en' ? 'hi' : 'en';
+      showToast(UI_COPY[next].toastLangSwitched);
+      return { ...prev, uiLang: next };
+    });
+  }, [showToast]);
 
   const toggleQuickTheme = useCallback(() => {
     setSettings((prev) => ({
@@ -461,7 +493,7 @@ export function App() {
       if (!cancelled) {
         setDownloadingId('HINIRV');
         setDownloadProgress(5);
-        setDownloadStatus('संपूर्ण हिन्दी बाइबल (IRV) ऑफ़लाइन सहेजी जा रही है...');
+        setDownloadStatus(copyRef.current.offlineSyncingDefault);
       }
 
       const meta = await ensureBundledOfflinePack((pct, status) => {
@@ -474,7 +506,7 @@ export function App() {
       if (!cancelled) {
         if (meta) {
           setOfflineMetas((prev) => ({ ...prev, HINIRV: meta }));
-          showToast('पूरी हिन्दी बाइबल (IRV) अब ऑफ़लाइन तैयार है! ✓');
+          showToast(copyRef.current.toastIRVAutoReady);
         }
         setDownloadingId(null);
         setDownloadProgress(0);
@@ -533,7 +565,9 @@ export function App() {
         if (cancelled) return;
         setChapterLoading(false);
         setChapterError(
-          'इंटरनेट कनेक्शन जाँचें या "ऑफ़लाइन व सेटिंग्स" से पूरी हिन्दी बाइबल एक बार डाउनलोड कर लें।'
+          copyRef.current === UI_COPY.hi
+            ? 'इंटरनेट कनेक्शन जाँचें या "ऑफ़लाइन व सेटिंग्स" से पूरी हिन्दी बाइबल एक बार डाउनलोड कर लें।'
+            : 'Check your internet connection or download the offline Bible pack from Offline & Settings.'
         );
       });
 
@@ -615,7 +649,7 @@ export function App() {
         ? { ...prev, chaptersRead: prev.chaptersRead.filter((x) => x !== key) }
         : computeUpdatedStats(prev, key);
       saveStats(next);
-      showToast(already ? 'अध्याय अपूर्ण चिह्नित किया गया' : 'अध्याय पढ़ा हुआ चिह्नित किया गया! 🎉');
+      showToast(already ? copyRef.current.toastChapterUnmarked : copyRef.current.toastChapterMarked);
       return next;
     });
   };
@@ -651,7 +685,7 @@ export function App() {
       const next = { ...prev };
       if (next[key]) {
         delete next[key];
-        showToast('बुकमार्क हटाया गया');
+        showToast(copyRef.current.toastBookmarkRemoved);
       } else {
         next[key] = {
           key,
@@ -662,7 +696,7 @@ export function App() {
           text,
           createdAt: Date.now(),
         };
-        showToast('वचन बुकमार्क किया गया!');
+        showToast(copyRef.current.toastBookmarkAdded);
       }
       saveBookmarks(next);
       return next;
@@ -699,7 +733,7 @@ export function App() {
       saveNotes(next);
       return next;
     });
-    showToast('नोट सुरक्षित किया गया!');
+    showToast(copyRef.current.toastNoteSaved);
   };
 
   const handleDeleteNote = (id: string) => {
@@ -708,7 +742,7 @@ export function App() {
       saveNotes(next);
       return next;
     });
-    showToast('नोट हटाया गया');
+    showToast(copyRef.current.toastNoteDeleted);
   };
 
   const handleTogglePlanDay = (planId: string, day: number) => {
@@ -726,7 +760,7 @@ export function App() {
           saveStats(us);
           return us;
         });
-        showToast(`दिन ${day} पूर्ण चिह्नित किया गया! 🙏`);
+        showToast(copyRef.current.toastPlanDayDone(day));
       }
       return next;
     });
@@ -736,16 +770,16 @@ export function App() {
     if (downloadingId) return;
     setDownloadingId(id);
     setDownloadProgress(0);
-    setDownloadStatus('तैयार हो रहा है...');
+    setDownloadStatus(copyRef.current.offlineSyncingDefault);
     try {
       const meta = await downloadOfflinePack(id, (pct, status) => {
         setDownloadProgress(pct);
         setDownloadStatus(status);
       });
       setOfflineMetas((prev) => ({ ...prev, [id]: meta }));
-      showToast(`${TRANSLATION_MAP[id].shortName} ऑफ़लाइन पैक तैयार है!`);
+      showToast(copyRef.current.toastPackReady(TRANSLATION_MAP[id].shortName));
     } catch {
-      showToast('डाउनलोड विफल रहा — कृपया इंटरनेट जाँचें');
+      showToast(copyRef.current.toastPackFailed);
     } finally {
       setDownloadingId(null);
       setDownloadProgress(0);
@@ -760,13 +794,13 @@ export function App() {
       delete next[id];
       return next;
     });
-    showToast('ऑफ़लाइन पैक हटाया गया');
+    showToast(copyRef.current.toastPackDeleted);
   };
 
   const handleClearChapterCache = async () => {
     await clearChapterCache();
     setCachedChapterCount(0);
-    showToast('अध्याय कैश साफ़ किया गया');
+    showToast(copyRef.current.toastCacheCleared);
   };
 
   const handleExportBackup = () => {
@@ -778,14 +812,14 @@ export function App() {
     a.download = `vachan-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('बैकअप फ़ाइल डाउनलोड हो गई!');
+    showToast(copyRef.current.toastBackupExported);
   };
 
   const handleImportBackup = async (file: File) => {
     const text = await file.text();
     const ok = importUserBackup(text);
     if (!ok) {
-      showToast('अमान्य बैकअप फ़ाइल');
+      showToast(copyRef.current.toastBackupInvalid);
       return;
     }
     setSettings(loadSettings());
@@ -796,7 +830,7 @@ export function App() {
     setPlanProgress(loadPlanProgress());
     setStats(loadStats());
     setLastRead(loadLastRead());
-    showToast('बैकअप सफलतापूर्वक रीस्टोर किया गया!');
+    showToast(copyRef.current.toastBackupRestored);
   };
 
   const handleAddRecentSearch = (q: string) => {
@@ -816,15 +850,15 @@ export function App() {
       {/* Desktop Left Navigation Rail */}
       <aside className="side-rail">
         <div className="rail-brand">
-          <img src="/icon.svg" alt="वचन" className="rail-logo" />
+          <img src="/icon.svg" alt={copy.brandName} className="rail-logo" />
           <div>
-            <div className="rail-brand-title">वचन</div>
-            <div className="rail-brand-sub">हिन्दी पवित्र बाइबल</div>
+            <div className="rail-brand-title">{copy.brandName}</div>
+            <div className="rail-brand-sub">{copy.brandSub}</div>
           </div>
         </div>
 
         <nav className="rail-nav">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
@@ -844,12 +878,21 @@ export function App() {
           <div className="rail-streak-card">
             <Flame size={18} color="var(--accent-gold)" fill="currentColor" />
             <div>
-              <strong>{stats.streak} दिन</strong> की श्रृंखला
+              <strong>
+                {stats.streak} {stats.streak === 1 ? copy.dayWord : copy.daysWord}
+              </strong>{' '}
+              {uiLang === 'hi' ? 'की श्रृंखला' : 'streak'}
             </div>
           </div>
+          <button className="rail-nav-item" onClick={toggleUILang}>
+            <span style={{ fontWeight: 800, fontSize: 13, width: 18, textAlign: 'center' }}>
+              {uiLang === 'en' ? 'अ' : 'EN'}
+            </span>
+            <span>{uiLang === 'en' ? 'हिन्दी UI' : 'English UI'}</span>
+          </button>
           <button className="rail-nav-item" onClick={toggleQuickTheme}>
             {settings.theme === 'dark' || settings.theme === 'oled' ? <Sun size={18} /> : <Moon size={18} />}
-            <span>{settings.theme === 'dark' || settings.theme === 'oled' ? 'लाइट थीम' : 'डार्क थीम'}</span>
+            <span>{settings.theme === 'dark' || settings.theme === 'oled' ? copy.lightTheme : copy.darkTheme}</span>
           </button>
         </div>
       </aside>
@@ -858,6 +901,7 @@ export function App() {
       <div className={`main-area ${audioOpen && chapterData ? 'has-audio' : ''}`}>
         {activeTab === 'home' && (
           <HomeView
+            uiLang={uiLang}
             translationId={settings.translationId}
             stats={stats}
             lastRead={lastRead}
@@ -872,6 +916,7 @@ export function App() {
             offlineStatus={downloadStatus}
             onDownloadOffline={() => void handleDownloadPack(settings.translationId)}
             onToggleTheme={toggleQuickTheme}
+            onToggleLang={toggleUILang}
             onOpenChapter={openChapter}
             onOpenPlan={(pid) => selectPlan(pid)}
             onGoToPlans={() => navigateTab('plans', { planId: null })}
@@ -958,6 +1003,7 @@ export function App() {
 
         {activeTab === 'plans' && (
           <PlansView
+            uiLang={uiLang}
             selectedPlanId={selectedPlanId}
             planProgress={planProgress}
             onSelectPlan={selectPlan}
@@ -968,6 +1014,7 @@ export function App() {
 
         {activeTab === 'search' && (
           <SearchView
+            uiLang={uiLang}
             translationId={settings.translationId}
             offlineMeta={offlineMetas[settings.translationId] || null}
             downloading={downloadingId === settings.translationId}
@@ -997,9 +1044,10 @@ export function App() {
             onClearAICache={() => {
               clearAICache();
               setAiCacheCount(0);
-              showToast('AI कैश साफ़ किया गया');
+              showToast(copy.toastAICacheCleared);
             }}
             onUpdateSettings={updateSettings}
+            onSetUILang={setUILang}
             onOpenChapter={openChapter}
             onDeleteHighlight={(key) => {
               setHighlights((prev) => {
@@ -1008,7 +1056,7 @@ export function App() {
                 saveHighlights(next);
                 return next;
               });
-              showToast('हाइलाइट हटाया गया');
+              showToast(copy.toastHighlightRemoved);
             }}
             onDeleteBookmark={(key) => {
               setBookmarks((prev) => {
@@ -1017,7 +1065,7 @@ export function App() {
                 saveBookmarks(next);
                 return next;
               });
-              showToast('बुकमार्क हटाया गया');
+              showToast(copy.toastBookmarkRemoved);
             }}
             onDeleteNote={handleDeleteNote}
             onEditNote={(n) => {
@@ -1044,6 +1092,7 @@ export function App() {
       {/* Persistent Audio Player Bar */}
       {audioOpen && chapterData && (
         <AudioPlayerBar
+          uiLang={uiLang}
           chapter={chapterData}
           speed={settings.audioSpeed}
           autoNext={settings.autoNextChapter}
@@ -1059,7 +1108,7 @@ export function App() {
 
       {/* Mobile Bottom Navigation */}
       <nav className="bottom-nav">
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
@@ -1078,6 +1127,7 @@ export function App() {
       {/* Modals */}
       {showBookPicker && (
         <BookChapterPicker
+          uiLang={uiLang}
           currentBookId={bookId}
           currentChapter={chapterNum}
           onSelect={(b, c) => openChapter(b, c, undefined, true)}
@@ -1087,17 +1137,18 @@ export function App() {
 
       {versionPickerMode && (
         <VersionPicker
+          uiLang={uiLang}
           activeTranslationId={settings.translationId}
           compareTranslationId={settings.compareTranslationId}
           mode={versionPickerMode}
           offlineIds={offlineIds}
           onSelectPrimary={(id) => {
             updateSettings({ translationId: id });
-            showToast(`${TRANSLATION_MAP[id].shortName} चुना गया`);
+            showToast(copy.toastVersionSelected(TRANSLATION_MAP[id].shortName));
           }}
           onSelectCompare={(id) => {
             updateSettings({ compareTranslationId: id });
-            showToast(id ? `${TRANSLATION_MAP[id].shortName} के साथ तुलना चालू` : 'तुलना बंद की गई');
+            showToast(id ? copy.toastCompareOn(TRANSLATION_MAP[id].shortName) : copy.toastCompareOff);
           }}
           onClose={() =>
             closeModal(versionPickerMode === 'compare' ? 'compareVersion' : 'version', () =>
@@ -1117,6 +1168,7 @@ export function App() {
 
       {verseCardState && (
         <VerseCardModal
+          uiLang={uiLang}
           text={verseCardState.text}
           reference={verseCardState.reference}
           translationLabel={`${activeTranslationMeta.name} (${activeTranslationMeta.shortName})`}
@@ -1127,7 +1179,8 @@ export function App() {
 
       {noteEditorState && (
         <NoteEditorModal
-          reference={`${getBookById(noteEditorState.bookId)?.nameHi || noteEditorState.bookId} ${noteEditorState.chapter}:${noteEditorState.verse}`}
+          uiLang={uiLang}
+          reference={formatRef(noteEditorState.bookId, noteEditorState.chapter, noteEditorState.verse, uiLang)}
           verseText={noteEditorState.verseText}
           existingNote={noteEditorState.existing}
           onSave={handleSaveNote}
@@ -1142,6 +1195,7 @@ export function App() {
 
       {compareVerseState && (
         <CompareVerseModal
+          uiLang={uiLang}
           bookId={compareVerseState.bookId}
           chapter={compareVerseState.chapter}
           verse={compareVerseState.verse}
@@ -1153,12 +1207,13 @@ export function App() {
 
       {aiModalState && (
         <VerseAIModal
+          uiLang={uiLang}
           bookId={aiModalState.bookId}
           chapter={aiModalState.chapter}
           verse={aiModalState.verse}
           reference={aiModalState.reference}
           verseText={aiModalState.verseText}
-          translationName={`${activeTranslationMeta.name} (${activeTranslationMeta.shortName})`}
+          translationName={`${getTranslationDisplayName(activeTranslationMeta, uiLang)} (${activeTranslationMeta.shortName})`}
           onSaveToNote={(aiText) => {
             const now = Date.now();
             const firstVerseNum = parseInt(String(aiModalState.verse).split('-')[0], 10) || 1;
@@ -1174,7 +1229,7 @@ export function App() {
                   translationId: settings.translationId,
                   verseText: aiModalState.verseText,
                   note: aiText,
-                  tags: ['AI अर्थ'],
+                  tags: [copy.aiNoteTag],
                   createdAt: now,
                   updatedAt: now,
                 },
@@ -1183,7 +1238,7 @@ export function App() {
               saveNotes(next);
               return next;
             });
-            showToast('AI व्याख्या नोट्स में सहेजी गई! ✓');
+            showToast(copy.aiSavedNoteToast);
           }}
           onClose={() => {
             setAiCacheCount(getCachedAICount());

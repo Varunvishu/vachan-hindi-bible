@@ -1561,6 +1561,26 @@
   transform: scale(0.96);
 }
 
+.lang-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.lang-toggle-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .ai-modal-sheet {
   max-height: 92vh;
   max-height: 92dvh;

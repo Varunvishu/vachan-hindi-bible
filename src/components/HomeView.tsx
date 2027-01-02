@@ -13,11 +13,20 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { getBookById } from '../data/books';
 import { READING_PLANS } from '../data/plans';
 import { getTodayVerseRef, GUIDED_TOPICS, GuidedTopic } from '../data/verseOfDay';
 import { TRANSLATION_MAP } from '../data/translations';
 import { fetchChapter, getVerseText } from '../services/bibleApi';
+import {
+  formatRef,
+  getBookName,
+  getGreeting,
+  getPlanCategory,
+  getPlanSubtitle,
+  getPlanTitle,
+  getVotdTheme,
+  UI_COPY,
+} from '../services/i18n';
 import {
   HighlightEntry,
   LastReadPosition,
@@ -26,9 +35,11 @@ import {
   ReadingStats,
   ThemeMode,
   TranslationId,
+  UILang,
 } from '../types/bible';
 
 interface Props {
+  uiLang: UILang;
   translationId: TranslationId;
   stats: ReadingStats;
   lastRead: LastReadPosition;
@@ -43,6 +54,7 @@ interface Props {
   offlineStatus: string;
   onDownloadOffline: () => void;
   onToggleTheme: () => void;
+  onToggleLang: () => void;
   onOpenChapter: (bookId: string, chapter: number, verse?: number, replaceHistory?: boolean) => void;
   onOpenPlan: (planId: string) => void;
   onGoToPlans: () => void;
@@ -54,14 +66,8 @@ interface Props {
   onToast: (msg: string) => void;
 }
 
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'शुभ प्रभात';
-  if (hour < 17) return 'शुभ दोपहर';
-  return 'शुभ संध्या';
-}
-
 export function HomeView({
+  uiLang,
   translationId,
   stats,
   lastRead,
@@ -76,6 +82,7 @@ export function HomeView({
   offlineStatus,
   onDownloadOffline,
   onToggleTheme,
+  onToggleLang,
   onOpenChapter,
   onOpenPlan,
   onGoToPlans,
@@ -86,10 +93,9 @@ export function HomeView({
   onOverlayClose,
   onToast,
 }: Props) {
+  const t = UI_COPY[uiLang];
   const todayRef = getTodayVerseRef();
-  const todayBook = getBookById(todayRef.bookId);
-  const todayRefLabel = `${todayBook?.nameHi || todayRef.bookId} ${todayRef.chapter}:${todayRef.verse}`;
-  const lastBook = getBookById(lastRead.bookId);
+  const todayRefLabel = formatRef(todayRef.bookId, todayRef.chapter, todayRef.verse, uiLang);
 
   const [votdText, setVotdText] = useState(todayRef.fallbackText);
   const [activeTopic, setActiveTopic] = useState<GuidedTopic | null>(null);
@@ -107,7 +113,7 @@ export function HomeView({
         if (txt) setVotdText(txt);
       })
       .catch(() => {
-        // Keep curated Hindi fallback verse
+        // Keep curated fallback verse
       });
     return () => {
       cancelled = true;
@@ -126,7 +132,10 @@ export function HomeView({
       })
     );
     const list = settled
-      .filter((s): s is PromiseFulfilledResult<{ bookId: string; chapter: number; verse: number; text: string }> => s.status === 'fulfilled' && !!s.value.text)
+      .filter(
+        (s): s is PromiseFulfilledResult<{ bookId: string; chapter: number; verse: number; text: string }> =>
+          s.status === 'fulfilled' && !!s.value.text
+      )
       .map((s) => s.value);
     setTopicVerses(list);
     setTopicLoading(false);
@@ -142,7 +151,6 @@ export function HomeView({
     .slice(0, 3);
 
   const featuredPlans = READING_PLANS.slice(0, 4);
-
   const readPct = Math.min(100, Math.round((stats.chaptersRead.length / 1189) * 1000) / 10);
 
   return (
@@ -150,19 +158,26 @@ export function HomeView({
       {/* Header */}
       <header className="home-header">
         <div>
-          <div className="home-greeting">{getGreeting()} • आपका दिन आशीषित हो</div>
-          <h1 className="home-title">वचन</h1>
+          <div className="home-greeting">
+            {getGreeting(uiLang)} • {t.blessedDay}
+          </div>
+          <h1 className="home-title">{t.brandName}</h1>
         </div>
         <div className="home-header-actions">
-          <div className="streak-badge" title="लगातार पठन श्रृंखला">
+          <div className="streak-badge" title={t.streakTitle}>
             <Flame size={15} fill="currentColor" />
-            <span>{stats.streak} दिन</span>
+            <span>
+              {stats.streak} {stats.streak === 1 ? t.dayWord : t.daysWord}
+            </span>
           </div>
+          <button className="lang-toggle-pill" onClick={onToggleLang} title={t.langSwitchTooltip}>
+            {uiLang === 'en' ? 'हिन्दी' : 'EN'}
+          </button>
           <button
             className="icon-btn"
             style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
             onClick={onToggleTheme}
-            title="थीम बदलें"
+            title={t.toggleThemeTitle}
           >
             {theme === 'dark' || theme === 'oled' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
@@ -181,7 +196,7 @@ export function HomeView({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, fontWeight: 600 }}>
-            <span>{offlineStatus || 'ऑफ़लाइन हिन्दी बाइबल तैयार हो रही है...'}</span>
+            <span>{offlineStatus || t.offlineSyncingDefault}</span>
             <span style={{ color: 'var(--accent)' }}>{offlineProgress}%</span>
           </div>
           <div className="progress-track" style={{ marginTop: 8, background: 'rgba(255,255,255,0.45)' }}>
@@ -206,11 +221,7 @@ export function HomeView({
           }}
         >
           <WifiOff size={16} />
-          <span>
-            {offlineMeta || irvOfflineReady
-              ? 'ऑफ़लाइन मोड सक्रिय • 66 पुस्तकें आपके फ़ोन में उपलब्ध हैं'
-              : 'आप ऑफ़लाइन हैं — इंटरनेट आने पर बाइबल अपने आप सहेज दी जाएगी'}
-          </span>
+          <span>{offlineMeta || irvOfflineReady ? t.offlineModeActive : t.offlineModeWaiting}</span>
         </div>
       )}
 
@@ -228,14 +239,14 @@ export function HomeView({
           }}
         >
           <span style={{ color: 'var(--text-secondary)' }}>
-            <strong>{activeTranslation.shortName}</strong> को ऑफ़लाइन पढ़ने के लिए 1 बार डाउनलोड करें
+            {t.offlineDownloadPrompt(activeTranslation.shortName)}
           </span>
           <button
             className="btn-primary"
             style={{ padding: '6px 12px', fontSize: 12, whiteSpace: 'nowrap' }}
             onClick={onDownloadOffline}
           >
-            <Download size={14} /> डाउनलोड
+            <Download size={14} /> {t.download}
           </button>
         </div>
       )}
@@ -256,7 +267,7 @@ export function HomeView({
           }}
         >
           <CheckCircle2 size={13} />
-          <span>{activeTranslation.shortName} ऑफ़लाइन तैयार • 66 पुस्तकें</span>
+          <span>{t.offlineReadyPill(activeTranslation.shortName)}</span>
         </div>
       )}
 
@@ -264,9 +275,9 @@ export function HomeView({
       <section className="votd-card">
         <div className="votd-top">
           <span className="votd-badge">
-            <Sparkles size={13} /> आज का वचन
+            <Sparkles size={13} /> {t.votdBadge}
           </span>
-          <span className="votd-theme">{todayRef.theme}</span>
+          <span className="votd-theme">{getVotdTheme(todayRef.theme, uiLang)}</span>
         </div>
         <blockquote className="votd-text">“{votdText}”</blockquote>
         <div className="votd-ref">
@@ -277,7 +288,7 @@ export function HomeView({
             className="votd-btn solid"
             onClick={() => onOpenChapter(todayRef.bookId, todayRef.chapter, todayRef.verse)}
           >
-            <BookOpen size={15} /> पूरा अध्याय पढ़ें
+            <BookOpen size={15} /> {t.readFullChapter}
           </button>
           <button
             className="votd-btn"
@@ -285,19 +296,19 @@ export function HomeView({
               onOpenAI(todayRef.bookId, todayRef.chapter, todayRef.verse, votdText, todayRefLabel)
             }
           >
-            <Sparkles size={15} /> AI अर्थ
+            <Sparkles size={15} /> {t.aiMeaning}
           </button>
           <button className="votd-btn" onClick={() => onOpenVerseCard(votdText, todayRefLabel)}>
-            <ImageIcon size={15} /> चित्र कार्ड
+            <ImageIcon size={15} /> {t.verseCard}
           </button>
           <button
             className="votd-btn"
             onClick={() => {
               navigator.clipboard?.writeText(`“${votdText}” — ${todayRefLabel} (${activeTranslation.shortName})`);
-              onToast('आज का वचन कॉपी किया गया!');
+              onToast(t.toastCopiedVerse);
             }}
           >
-            <Copy size={15} /> कॉपी
+            <Copy size={15} /> {t.copy}
           </button>
         </div>
       </section>
@@ -311,20 +322,18 @@ export function HomeView({
           <BookOpen size={22} />
         </div>
         <div className="continue-body">
-          <div className="continue-eyebrow">पढ़ना जारी रखें</div>
+          <div className="continue-eyebrow">{t.continueReading}</div>
           <div className="continue-title">
-            {lastBook?.nameHi || lastRead.bookId} {lastRead.chapter}
+            {getBookName(lastRead.bookId, uiLang)} {lastRead.chapter}
           </div>
-          <div className="continue-sub">
-            {stats.chaptersRead.length} / 1,189 अध्याय पूर्ण ({readPct}%)
-          </div>
+          <div className="continue-sub">{t.chaptersDone(stats.chaptersRead.length, readPct)}</div>
         </div>
         <ChevronRight size={20} color="var(--text-muted)" />
       </section>
 
       {/* Guided Topics / Moods */}
       <div className="section-header">
-        <h2 className="section-title">आज आपका मन क्या खोज रहा है?</h2>
+        <h2 className="section-title">{t.guidedTopicsTitle}</h2>
       </div>
       <div className="topics-scroll hide-scrollbar">
         {GUIDED_TOPICS.map((topic) => (
@@ -336,8 +345,8 @@ export function HomeView({
           >
             <div className="topic-emoji">{topic.emoji}</div>
             <div>
-              <div className="topic-label">{topic.label}</div>
-              <div className="topic-sub">{topic.sublabel}</div>
+              <div className="topic-label">{uiLang === 'hi' ? topic.label : topic.sublabel}</div>
+              <div className="topic-sub">{uiLang === 'hi' ? topic.sublabel : topic.label}</div>
             </div>
           </button>
         ))}
@@ -345,9 +354,9 @@ export function HomeView({
 
       {/* Featured Reading Plans */}
       <div className="section-header">
-        <h2 className="section-title">दैनिक पठन योजनाएं</h2>
+        <h2 className="section-title">{t.dailyPlansTitle}</h2>
         <button className="section-link" onClick={onGoToPlans}>
-          सभी देखें →
+          {t.seeAll}
         </button>
       </div>
       <div className="plans-grid">
@@ -361,17 +370,19 @@ export function HomeView({
                 className="plan-banner"
                 style={{ background: `linear-gradient(135deg, ${plan.accentFrom}, ${plan.accentTo})` }}
               >
-                <span className="plan-cat">{plan.category}</span>
-                <span className="plan-days">{plan.totalDays} दिन</span>
+                <span className="plan-cat">{getPlanCategory(plan.category, uiLang)}</span>
+                <span className="plan-days">
+                  {plan.totalDays} {t.daysWord}
+                </span>
               </div>
               <div className="plan-card-body">
-                <h3 className="plan-card-title">{plan.title}</h3>
-                <p className="plan-card-sub">{plan.subtitle}</p>
+                <h3 className="plan-card-title">{getPlanTitle(plan, uiLang)}</h3>
+                <p className="plan-card-sub">{getPlanSubtitle(plan, uiLang)}</p>
                 <div className="progress-track">
                   <div className="progress-fill" style={{ width: `${pct}%` }} />
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6 }}>
-                  {done > 0 ? `${done} / ${plan.totalDays} दिन पूर्ण (${pct}%)` : 'शुरू करने के लिए टैप करें'}
+                  {done > 0 ? t.daysDone(done, plan.totalDays, pct) : t.tapToStart}
                 </div>
               </div>
             </div>
@@ -383,36 +394,31 @@ export function HomeView({
       {recentHighlights.length > 0 && (
         <>
           <div className="section-header">
-            <h2 className="section-title">हाल के हाइलाइट्स</h2>
+            <h2 className="section-title">{t.recentHighlights}</h2>
             <button className="section-link" onClick={onGoToYou}>
-              सभी देखें →
+              {t.seeAll}
             </button>
           </div>
-          {recentHighlights.map((hl) => {
-            const b = getBookById(hl.bookId);
-            return (
-              <div
-                key={hl.key}
-                className="result-card"
-                onClick={() => onOpenChapter(hl.bookId, hl.chapter, hl.verse)}
-              >
-                <div className="result-ref">
-                  <span>
-                    {b?.nameHi || hl.bookId} {hl.chapter}:{hl.verse}
-                  </span>
-                  <span
-                    style={{
-                      width: 12,
-                      height: 12,
-                      borderRadius: '50%',
-                      background: `var(--hl-${hl.color}-swatch)`,
-                    }}
-                  />
-                </div>
-                <div className="result-text">{hl.text}</div>
+          {recentHighlights.map((hl) => (
+            <div
+              key={hl.key}
+              className="result-card"
+              onClick={() => onOpenChapter(hl.bookId, hl.chapter, hl.verse)}
+            >
+              <div className="result-ref">
+                <span>{formatRef(hl.bookId, hl.chapter, hl.verse, uiLang)}</span>
+                <span
+                  style={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: '50%',
+                    background: `var(--hl-${hl.color}-swatch)`,
+                  }}
+                />
               </div>
-            );
-          })}
+              <div className="result-text">{hl.text}</div>
+            </div>
+          ))}
         </>
       )}
 
@@ -423,9 +429,10 @@ export function HomeView({
             <div className="modal-handle" />
             <div className="modal-header">
               <h2 className="modal-title">
-                {activeTopic.emoji} {activeTopic.label} पर प्रमुख वचन
+                {activeTopic.emoji}{' '}
+                {t.topicVersesTitle(uiLang === 'hi' ? activeTopic.label : activeTopic.sublabel)}
               </h2>
-              <button className="icon-btn" onClick={closeTopic}>
+              <button className="icon-btn" onClick={closeTopic} aria-label={t.close}>
                 <X size={20} />
               </button>
             </div>
@@ -438,13 +445,12 @@ export function HomeView({
                 </div>
               ) : topicVerses.length === 0 ? (
                 <div className="empty-state">
-                  <h3>इंटरनेट से वचन लोड नहीं हो सके</h3>
-                  <p>कृपया कनेक्शन जाँचें या ऑफ़लाइन पैक डाउनलोड करें।</p>
+                  <h3>{t.topicLoadFail}</h3>
+                  <p>{t.topicLoadFailSub}</p>
                 </div>
               ) : (
                 topicVerses.map((tv) => {
-                  const b = getBookById(tv.bookId);
-                  const ref = `${b?.nameHi || tv.bookId} ${tv.chapter}:${tv.verse}`;
+                  const ref = formatRef(tv.bookId, tv.chapter, tv.verse, uiLang);
                   return (
                     <div
                       key={`${tv.bookId}:${tv.chapter}:${tv.verse}`}
@@ -457,7 +463,7 @@ export function HomeView({
                       <div className="result-ref">
                         <span>{ref}</span>
                         <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>
-                          अध्याय खोलें →
+                          {t.openChapterArrow}
                         </span>
                       </div>
                       <div className="result-text">{tv.text}</div>

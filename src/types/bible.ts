@@ -130,8 +130,10 @@ export interface HistoryEntry {
 export type ThemeMode = 'light' | 'sepia' | 'dark' | 'oled';
 export type FontFamily = 'serif' | 'sans';
 export type ReadLayout = 'paragraph' | 'verse';
+export type UILang = 'en' | 'hi';
 
 export interface AppSettings {
+  uiLang: UILang;
   translationId: TranslationId;
   compareTranslationId: TranslationId | null;
   theme: ThemeMode;

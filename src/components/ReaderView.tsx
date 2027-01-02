@@ -32,6 +32,13 @@ import {
 import { getBookById, getNextChapter, getPrevChapter } from '../data/books';
 import { TRANSLATION_MAP } from '../data/translations';
 import { getChapterVerses, needsSpaceBetween } from '../services/bibleApi';
+import {
+  getBookAltName,
+  getBookName,
+  getBookShort,
+  getTranslationDisplayName,
+  UI_COPY,
+} from '../services/i18n';
 
 interface Props {
   chapter: ChapterData | null;
@@ -108,6 +115,8 @@ export function ReaderView({
   const [activeFootnote, setActiveFootnote] = useState<ChapterFootnote | null>(null);
   const topRef = useRef<HTMLDivElement | null>(null);
 
+  const uiLang = settings.uiLang;
+  const t = UI_COPY[uiLang];
   const book = getBookById(bookId);
   const primaryMeta = TRANSLATION_MAP[settings.translationId];
   const compareMeta = settings.compareTranslationId ? TRANSLATION_MAP[settings.compareTranslationId] : null;
@@ -164,13 +173,13 @@ export function ReaderView({
 
   const selectedRefLabel = useMemo(() => {
     if (selectedVerses.length === 0) return '';
-    const bookName = book?.nameHi || bookId;
-    if (selectedVerses.length === 1) return `${bookName} ${chapterNum}:${selectedVerses[0]}`;
+    const bName = getBookName(bookId, uiLang);
+    if (selectedVerses.length === 1) return `${bName} ${chapterNum}:${selectedVerses[0]}`;
     const sorted = [...selectedVerses].sort((a, b) => a - b);
     const isContiguous = sorted.every((v, i) => i === 0 || v === sorted[i - 1] + 1);
-    if (isContiguous) return `${bookName} ${chapterNum}:${sorted[0]}-${sorted[sorted.length - 1]}`;
-    return `${bookName} ${chapterNum}:${sorted.join(', ')}`;
-  }, [selectedVerses, book, bookId, chapterNum]);
+    if (isContiguous) return `${bName} ${chapterNum}:${sorted[0]}-${sorted[sorted.length - 1]}`;
+    return `${bName} ${chapterNum}:${sorted.join(', ')}`;
+  }, [selectedVerses, bookId, chapterNum, uiLang]);
 
   const selectedCombinedText = useMemo(() => {
     return selectedVerses
@@ -187,7 +196,7 @@ export function ReaderView({
   const handleCopy = () => {
     const text = `“${selectedCombinedText}” — ${selectedRefLabel} (${primaryMeta.shortName})`;
     navigator.clipboard?.writeText(text);
-    onToast('वचन कॉपी किया गया!');
+    onToast(t.toastCopiedVerse);
     setSelectedVerses([]);
   };
 
@@ -360,10 +369,10 @@ export function ReaderView({
       <div>
         <div className="compare-headers">
           <div>
-            {primaryMeta.shortName} • {primaryMeta.name}
+            {primaryMeta.shortName} • {getTranslationDisplayName(primaryMeta, uiLang)}
           </div>
           <div>
-            {compareMeta.shortName} • {compareMeta.name}
+            {compareMeta.shortName} • {getTranslationDisplayName(compareMeta, uiLang)}
           </div>
         </div>
         {allNums.map((num) => {
@@ -401,16 +410,16 @@ export function ReaderView({
       {/* Sticky Reader Toolbar */}
       <header className="reader-toolbar">
         <div className="reader-toolbar-left">
-          <button className="selector-pill" onClick={onOpenBookPicker} title="पुस्तक और अध्याय बदलें">
+          <button className="selector-pill" onClick={onOpenBookPicker} title={t.bookPickerTitle}>
             <span>
-              {book?.nameHi || bookId} {chapterNum}
+              {getBookName(bookId, uiLang)} {chapterNum}
             </span>
             <ChevronDown size={15} />
           </button>
           <button
             className="selector-pill version"
             onClick={() => onOpenVersionPicker('primary')}
-            title="बाइबल संस्करण बदलें"
+            title={t.selectVersionTitle}
           >
             {primaryMeta.shortName}
           </button>
@@ -420,18 +429,18 @@ export function ReaderView({
           <button
             className={`icon-btn ${settings.compareTranslationId ? 'active' : ''}`}
             onClick={() => onOpenVersionPicker('compare')}
-            title="समानांतर तुलना (Compare)"
+            title={t.compareVersionTitle}
           >
             <Columns2 size={19} />
           </button>
           <button
             className={`icon-btn ${audioOpen ? 'active' : ''}`}
             onClick={onToggleAudio}
-            title="ऑडियो बाइबल सुनें"
+            title={t.audioLabel}
           >
             <Headphones size={19} />
           </button>
-          <button className="icon-btn" onClick={onOpenAppearance} title="फ़ॉन्ट और थीम (Aa)">
+          <button className="icon-btn" onClick={onOpenAppearance} title={t.appearanceTitle}>
             <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 16 }}>Aa</span>
           </button>
         </div>
@@ -441,14 +450,14 @@ export function ReaderView({
       <main className={`reader-wrap ${settings.compareTranslationId ? 'compare' : ''}`}>
         <div className="chapter-header">
           <div className="chapter-eyebrow">
-            {book?.testament === 'OT' ? 'पुराना नियम' : 'नया नियम'} • {book?.nameEn}
+            {book?.testament === 'OT' ? t.oldTestament : t.newTestament} • {getBookAltName(bookId, uiLang)}
           </div>
           <h1 className="chapter-title">
-            {book?.nameHi} {chapterNum}
+            {getBookName(bookId, uiLang)} {chapterNum}
           </h1>
           <div className="chapter-meta">
-            {primaryMeta.name} ({primaryMeta.shortName})
-            {compareMeta ? `  ⇄  ${compareMeta.name} (${compareMeta.shortName})` : ''}
+            {getTranslationDisplayName(primaryMeta, uiLang)} ({primaryMeta.shortName})
+            {compareMeta ? `  ⇄  ${getTranslationDisplayName(compareMeta, uiLang)} (${compareMeta.shortName})` : ''}
           </div>
         </div>
 
@@ -467,10 +476,10 @@ export function ReaderView({
           </div>
         ) : error ? (
           <div className="empty-state">
-            <h3>अध्याय लोड नहीं हो सका</h3>
+            <h3>{t.chapterLoadError}</h3>
             <p>{error}</p>
             <button className="btn-primary" onClick={onRetry}>
-              पुनः प्रयास करें
+              {t.retry}
             </button>
           </div>
         ) : chapter ? (
@@ -495,7 +504,7 @@ export function ReaderView({
               onClick={onToggleChapterRead}
             >
               <CheckCircle2 size={18} />
-              {isChapterRead ? 'पढ़ा हुआ चिह्नित ✓' : 'इस अध्याय को पढ़ा हुआ चिह्नित करें'}
+              {isChapterRead ? t.markedRead : t.markRead}
             </button>
 
             <div className="chapter-nav-row">
@@ -505,20 +514,20 @@ export function ReaderView({
                 onClick={() => prevRef && onNavigate(prevRef.bookId, prevRef.chapter)}
               >
                 <ChevronLeft size={18} />
-                {prevRef ? `${getBookById(prevRef.bookId)?.shortHi} ${prevRef.chapter}` : 'प्रारंभ'}
+                {prevRef ? `${getBookShort(prevRef.bookId, uiLang)} ${prevRef.chapter}` : t.chapterStart}
               </button>
               <button
                 className="chapter-nav-btn"
                 disabled={!nextRef}
                 onClick={() => nextRef && onNavigate(nextRef.bookId, nextRef.chapter)}
               >
-                {nextRef ? `${getBookById(nextRef.bookId)?.shortHi} ${nextRef.chapter}` : 'समाप्त'}
+                {nextRef ? `${getBookShort(nextRef.bookId, uiLang)} ${nextRef.chapter}` : t.chapterEnd}
                 <ChevronRight size={18} />
               </button>
             </div>
 
             <div className="chapter-attribution">
-              {primaryMeta.name} • {primaryMeta.publisher} ({primaryMeta.licenseName})
+              {getTranslationDisplayName(primaryMeta, uiLang)} • {primaryMeta.publisher} ({primaryMeta.licenseName})
             </div>
           </footer>
         )}
@@ -537,9 +546,9 @@ export function ReaderView({
             <div className="modal-handle" />
             <div className="modal-header">
               <h2 className="modal-title">
-                पाद-टिप्पणी{' '}
+                {t.footnoteTitle}{' '}
                 {activeFootnote.reference
-                  ? `(${book?.shortHi} ${activeFootnote.reference.chapter}:${activeFootnote.reference.verse})`
+                  ? `(${getBookShort(bookId, uiLang)} ${activeFootnote.reference.chapter}:${activeFootnote.reference.verse})`
                   : ''}
               </h2>
               <button
@@ -567,7 +576,7 @@ export function ReaderView({
           <div className="vab-header">
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {selectedRefLabel}
-              {selectedVerses.length > 1 ? ` (${selectedVerses.length} वचन)` : ''}
+              {selectedVerses.length > 1 ? ` ${t.versesSelected(selectedVerses.length)}` : ''}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
               <button
@@ -582,13 +591,13 @@ export function ReaderView({
                 }}
               >
                 <Sparkles size={13} />
-                <span>AI अर्थ</span>
+                <span>{t.aiMeaning}</span>
               </button>
               <button
                 className="icon-btn"
                 style={{ width: 28, height: 28 }}
                 onClick={() => setSelectedVerses([])}
-                aria-label="चयन रद्द करें"
+                aria-label={t.cancel}
               >
                 <X size={16} />
               </button>
@@ -603,14 +612,14 @@ export function ReaderView({
                   key={c.id}
                   className={`hl-swatch ${isAct ? 'active' : ''}`}
                   style={{ background: c.swatch }}
-                  title={`${c.label} हाइलाइट`}
+                  title={c.label}
                   onClick={() => {
                     const payload = selectedVerses.map((v) => ({
                       number: v,
                       text: verseTextMap.get(v) || '',
                     }));
                     onSetHighlight(payload, isAct ? null : c.id);
-                    onToast(isAct ? 'हाइलाइट हटाया गया' : 'वचन हाइलाइट किया गया');
+                    onToast(isAct ? t.highlightCleared : t.highlightSaved);
                     setSelectedVerses([]);
                   }}
                 >
@@ -628,11 +637,11 @@ export function ReaderView({
                     text: verseTextMap.get(v) || '',
                   }));
                   onSetHighlight(payload, null);
-                  onToast('हाइलाइट हटाया गया');
+                  onToast(t.highlightCleared);
                   setSelectedVerses([]);
                 }}
               >
-                हटाएँ
+                {t.clearHighlight}
               </button>
             )}
           </div>
@@ -647,7 +656,7 @@ export function ReaderView({
               }}
             >
               <Bookmark size={17} fill={isFirstBookmarked ? 'currentColor' : 'none'} />
-              <span>बुकमार्क</span>
+              <span>{t.bookmark}</span>
             </button>
             <button
               className="vab-action-btn"
@@ -658,7 +667,7 @@ export function ReaderView({
               }}
             >
               <MessageSquarePlus size={17} />
-              <span>नोट</span>
+              <span>{t.note}</span>
             </button>
             <button
               className="vab-action-btn"
@@ -668,7 +677,7 @@ export function ReaderView({
               }}
             >
               <ImageIcon size={17} />
-              <span>चित्र कार्ड</span>
+              <span>{t.verseCard}</span>
             </button>
             {selectedVerses.length === 1 && (
               <button
@@ -679,16 +688,16 @@ export function ReaderView({
                 }}
               >
                 <GitCompare size={17} />
-                <span>तुलना</span>
+                <span>{t.compare}</span>
               </button>
             )}
             <button className="vab-action-btn" onClick={handleCopy}>
               <Copy size={17} />
-              <span>कॉपी</span>
+              <span>{t.copy}</span>
             </button>
             <button className="vab-action-btn" onClick={handleShare}>
               <Share2 size={17} />
-              <span>साझा</span>
+              <span>{t.share}</span>
             </button>
           </div>
         </div>
